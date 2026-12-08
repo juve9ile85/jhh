@@ -5,6 +5,10 @@
 
    Template ID : 139720
    Template Type : Chatroom Feed
+
+   IMPORTANT:
+   PREVIEW_URL은 전체 URL이 아닌 상대 경로로 전달
+   예: jhh/preview.html#data=...
 ========================================================= */
 
 // =========================================================
@@ -13,6 +17,8 @@
 
 const KAKAO_JS_KEY = "fcd100899d06ae17fabdc99cc92a62a5";
 const KAKAO_TEMPLATE_ID = 139720;
+
+const KAKAO_BASE_URL = "https://juve9ile85.github.io";
 
 // =========================================================
 // 2. 카카오 SDK 초기화
@@ -55,6 +61,10 @@ function getKakaoText(value, fallback = "정보 없음") {
   return String(value).trim();
 }
 
+// =========================================================
+// 4. 리뷰 개수 포맷
+// =========================================================
+
 function getKakaoReviewCount(value) {
   if (
     value === null ||
@@ -74,7 +84,62 @@ function getKakaoReviewCount(value) {
 }
 
 // =========================================================
-// 4. 카카오톡 공유 모듈
+// 5. 카카오 버튼용 상대 경로 변환
+//
+// 카카오 개발자 페이지 설정:
+//
+// 웹 도메인:
+// https://juve9ile85.github.io
+//
+// Path:
+// /${PREVIEW_URL}
+//
+// 링크 미리보기:
+// https://juve9ile85.github.io/${PREVIEW_URL}
+//
+// 따라서 PREVIEW_URL에는 도메인과 맨 앞의 /를
+// 제외한 상대 경로를 전달해야 합니다.
+// =========================================================
+
+function makeKakaoRelativePath(fullUrl) {
+  if (!fullUrl) {
+    throw new Error("상세보기 URL이 비어 있습니다.");
+  }
+
+  let parsedUrl;
+
+  try {
+    parsedUrl = new URL(fullUrl, KAKAO_BASE_URL);
+  } catch (error) {
+    console.error("[KAKAO] URL 변환 실패:", error);
+    throw new Error("상세보기 URL 형식이 올바르지 않습니다.");
+  }
+
+  // 허용된 GitHub Pages 도메인 확인
+  if (parsedUrl.origin !== KAKAO_BASE_URL) {
+    throw new Error(
+      "상세보기 URL의 도메인이 등록된 GitHub Pages 주소와 다릅니다."
+    );
+  }
+
+  // 경로 + 쿼리 + 해시 유지
+  let relativePath =
+    parsedUrl.pathname +
+    parsedUrl.search +
+    parsedUrl.hash;
+
+  // 맨 앞의 / 제거
+  relativePath = relativePath.replace(/^\/+/, "");
+
+  if (!relativePath) {
+    throw new Error("상세보기 상대 경로를 생성하지 못했습니다.");
+  }
+
+  return relativePath;
+}
+
+// =========================================================
+// 6. 카카오톡 공유 모듈
 // =========================================================
 
 window.KakaoShare = {
@@ -130,11 +195,13 @@ window.KakaoShare = {
     );
 
     const address = getKakaoText(
-      data.address
+      data.address,
+      ""
     );
 
     const hours = getKakaoText(
-      data.hours
+      data.hours,
+      ""
     );
 
     const blogReview = getKakaoReviewCount(
@@ -147,7 +214,22 @@ window.KakaoShare = {
     );
 
     // ------------------------------------------------------
-    // 이미지 확인
+    // 설명 구성
+    // ------------------------------------------------------
+
+    const description = [
+      type,
+      address,
+      hours,
+      blogReview !== "정보 없음"
+        ? `블로그 리뷰 ${blogReview}`
+        : ""
+    ]
+      .filter(Boolean)
+      .join(" · ");
+
+    // ------------------------------------------------------
+    // 대표 이미지 확인
     // ------------------------------------------------------
 
     if (
@@ -161,40 +243,60 @@ window.KakaoShare = {
     }
 
     // ------------------------------------------------------
-    // 공유 URL 생성
+    // 상세보기 URL 생성
+    //
+    // TravelShareUtils가 기존에 생성하던 URL을 그대로 사용
     // ------------------------------------------------------
 
-    const previewUrl =
+    const fullPreviewUrl =
       window.TravelShareUtils.makePreviewUrl(data);
 
-    const tmapUrl =
-      window.TravelShareUtils.makePreviewUrl(
-        data,
-        "tmap"
-      );
-
-    if (!previewUrl) {
+    if (!fullPreviewUrl) {
       throw new Error(
         "시설 상세정보 주소를 생성하지 못했습니다."
       );
     }
 
     // ------------------------------------------------------
+    // 핵심 수정:
+    // 전체 URL -> 상대 경로 변환
+    // ------------------------------------------------------
+
+    const previewUrl =
+      makeKakaoRelativePath(fullPreviewUrl);
+
+    // 최종 주소 확인용
+    const finalPreviewUrl =
+      `${KAKAO_BASE_URL}/${previewUrl}`;
+
+    console.log("[KAKAO] Original preview URL:");
+    console.log(fullPreviewUrl);
+
+    console.log("[KAKAO] Template PREVIEW_URL:");
+    console.log(previewUrl);
+
+    console.log("[KAKAO] Final button URL:");
+    console.log(finalPreviewUrl);
+
+    // ------------------------------------------------------
     // 템플릿 사용자 인자
     //
-    // 카카오 디벨로퍼스 템플릿의 사용자 인자 키와
-    // 아래 키 이름이 정확히 일치해야 합니다.
+    // 개발자 페이지의 변수명과 대소문자까지 일치해야 함
     // ------------------------------------------------------
 
     const templateArgs = {
       TITLE: title,
+      DESCRIPTION: description,
+
       TYPE: type,
       ADDRESS: address,
       HOURS: hours,
       BLOG_REVIEW: blogReview,
+
       IMAGE_URL: imageUrl,
-      PREVIEW_URL: previewUrl,
-      TMAP_URL: tmapUrl
+
+      // 반드시 상대 경로로 전달
+      PREVIEW_URL: previewUrl
     };
 
     console.log(
@@ -270,7 +372,7 @@ window.KakaoShare = {
 };
 
 // =========================================================
-// 5. 초기화 로그
+// 7. 초기화 로그
 // =========================================================
 
 console.log(

@@ -6,9 +6,11 @@
    Template ID : 139720
    Template Type : Chatroom Feed
 
-   IMPORTANT:
-   PREVIEW_URL은 전체 URL이 아닌 상대 경로로 전달
-   예: jhh/preview.html#data=...
+   GitHub Pages:
+   https://juve9ile85.github.io/jhh/
+
+   PREVIEW_URL:
+   도메인을 제외한 상대 경로로 전달
 ========================================================= */
 
 // =========================================================
@@ -49,7 +51,7 @@ const KAKAO_BASE_URL = "https://juve9ile85.github.io";
 // 3. 공통 유틸리티
 // =========================================================
 
-function getKakaoText(value, fallback = "정보 없음") {
+function getKakaoText(value, fallback = "") {
   if (
     value === null ||
     value === undefined ||
@@ -62,7 +64,7 @@ function getKakaoText(value, fallback = "정보 없음") {
 }
 
 // =========================================================
-// 4. 리뷰 개수 포맷
+// 4. 숫자 포맷
 // =========================================================
 
 function getKakaoReviewCount(value) {
@@ -71,81 +73,271 @@ function getKakaoReviewCount(value) {
     value === undefined ||
     String(value).trim() === ""
   ) {
-    return "정보 없음";
+    return "";
   }
 
-  const count = Number(value);
+  const count = Number(
+    String(value).replace(/,/g, "").replace(/[^\d.-]/g, "")
+  );
 
   if (!Number.isFinite(count)) {
-    return String(value);
+    return String(value).trim();
   }
 
   return `${count.toLocaleString("ko-KR")}개`;
 }
 
 // =========================================================
-// 5. 카카오 버튼용 상대 경로 변환
-//
-// 카카오 개발자 페이지 설정:
-//
-// 웹 도메인:
-// https://juve9ile85.github.io
-//
-// Path:
-// /${PREVIEW_URL}
-//
-// 링크 미리보기:
-// https://juve9ile85.github.io/${PREVIEW_URL}
-//
-// 따라서 PREVIEW_URL에는 도메인과 맨 앞의 /를
-// 제외한 상대 경로를 전달해야 합니다.
+// 5. 시설 유형 정규화
+// =========================================================
+
+function normalizeKakaoType(value) {
+  return String(value || "")
+    .toLowerCase()
+    .replace(/\s+/g, "")
+    .trim();
+}
+
+// =========================================================
+// 6. 시설 유형별 소개 문구
+// =========================================================
+
+function getKakaoIntroduction(type, title) {
+  const normalized = normalizeKakaoType(type);
+
+  const introductions = [
+    {
+      keywords: [
+        "spa",
+        "sauna",
+        "스파",
+        "사우나",
+        "찜질방",
+        "온천",
+        "목욕탕",
+        "워터파크"
+      ],
+      text:
+        "일상의 피로를 내려놓고 특별한 휴식과 여유를 즐겨보세요."
+    },
+    {
+      keywords: [
+        "관광",
+        "명소",
+        "여행지",
+        "전망대",
+        "공원",
+        "섬",
+        "박물관",
+        "미술관",
+        "문화재",
+        "유적",
+        "랜드마크"
+      ],
+      text:
+        "여행의 특별한 순간을 만들어 줄 매력적인 장소를 소개합니다."
+    },
+    {
+      keywords: [
+        "맛집",
+        "식당",
+        "레스토랑",
+        "음식점",
+        "카페",
+        "베이커리",
+        "디저트",
+        "한식",
+        "중식",
+        "일식",
+        "양식"
+      ],
+      text:
+        "여행 중 놓치기 아쉬운 맛있는 경험을 만나보세요."
+    },
+    {
+      keywords: [
+        "체험",
+        "액티비티",
+        "레저",
+        "스키",
+        "보드",
+        "서핑",
+        "공방",
+        "클래스",
+        "놀이",
+        "테마파크",
+        "실내체험"
+      ],
+      text:
+        "일상에서 벗어나 새로운 즐거움과 특별한 경험을 만나보세요."
+    },
+    {
+      keywords: [
+        "쇼핑",
+        "아울렛",
+        "백화점",
+        "시장",
+        "면세점",
+        "쇼핑몰"
+      ],
+      text:
+        "다양한 즐길 거리와 특별한 쇼핑 경험을 만나보세요."
+    },
+    {
+      keywords: [
+        "호텔",
+        "숙박",
+        "리조트",
+        "펜션",
+        "게스트하우스",
+        "모텔"
+      ],
+      text:
+        "여행의 편안한 시작과 마무리를 위한 공간을 소개합니다."
+    }
+  ];
+
+  for (const item of introductions) {
+    if (
+      item.keywords.some(keyword =>
+        normalized.includes(normalizeKakaoType(keyword))
+      )
+    ) {
+      return item.text;
+    }
+  }
+
+  return "여행을 더욱 특별하게 만들어 줄 추천 장소를 소개합니다.";
+}
+
+// =========================================================
+// 7. 시설 정보 기반 설명 생성
+// =========================================================
+
+function createKakaoDescription(data) {
+  const title = getKakaoText(
+    data.title,
+    "추천 여행지"
+  );
+
+  const type = getKakaoText(
+    data.type,
+    "여행지"
+  );
+
+  const address = getKakaoText(
+    data.address,
+    ""
+  );
+
+  const hours = getKakaoText(
+    data.hours,
+    ""
+  );
+
+  const reviewCount = getKakaoReviewCount(
+    data.blogReview
+  );
+
+  // 시설 유형별 소개
+  const introduction = getKakaoIntroduction(
+    type,
+    title
+  );
+
+  // 상세 정보 구성
+  const details = [];
+
+  if (type) {
+    details.push(type);
+  }
+
+  if (address) {
+    details.push(address);
+  }
+
+  if (hours) {
+    details.push(`영업시간 ${hours}`);
+  }
+
+  if (reviewCount) {
+    details.push(`블로그 리뷰 ${reviewCount}`);
+  }
+
+  // 카카오 메시지 설명
+  const description = [
+    introduction,
+    "",
+    ...details
+  ].join("\n");
+
+  return description;
+}
+
+// =========================================================
+// 8. 카카오 버튼용 상대 경로 변환
 // =========================================================
 
 function makeKakaoRelativePath(fullUrl) {
   if (!fullUrl) {
-    throw new Error("상세보기 URL이 비어 있습니다.");
+    throw new Error(
+      "상세보기 URL이 비어 있습니다."
+    );
   }
 
   let parsedUrl;
 
   try {
-    parsedUrl = new URL(fullUrl, KAKAO_BASE_URL);
+    parsedUrl = new URL(
+      fullUrl,
+      KAKAO_BASE_URL
+    );
   } catch (error) {
-    console.error("[KAKAO] URL 변환 실패:", error);
-    throw new Error("상세보기 URL 형식이 올바르지 않습니다.");
+    console.error(
+      "[KAKAO] URL 변환 실패:",
+      error
+    );
+
+    throw new Error(
+      "상세보기 URL 형식이 올바르지 않습니다."
+    );
   }
 
-  // 허용된 GitHub Pages 도메인 확인
-  if (parsedUrl.origin !== KAKAO_BASE_URL) {
+  if (
+    parsedUrl.origin !== KAKAO_BASE_URL
+  ) {
     throw new Error(
       "상세보기 URL의 도메인이 등록된 GitHub Pages 주소와 다릅니다."
     );
   }
 
-  // 경로 + 쿼리 + 해시 유지
   let relativePath =
     parsedUrl.pathname +
     parsedUrl.search +
     parsedUrl.hash;
 
-  // 맨 앞의 / 제거
-  relativePath = relativePath.replace(/^\/+/, "");
+  relativePath = relativePath.replace(
+    /^\/+/,
+    ""
+  );
 
   if (!relativePath) {
-    throw new Error("상세보기 상대 경로를 생성하지 못했습니다.");
+    throw new Error(
+      "상세보기 상대 경로를 생성하지 못했습니다."
+    );
   }
 
   return relativePath;
 }
 
 // =========================================================
-// 6. 카카오톡 공유 모듈
+// 9. 카카오톡 공유 모듈
 // =========================================================
 
 window.KakaoShare = {
 
   // --------------------------------------------------------
-  // SDK 준비 상태 확인
+  // SDK 준비 상태
   // --------------------------------------------------------
 
   isReady() {
@@ -162,13 +354,17 @@ window.KakaoShare = {
   // --------------------------------------------------------
 
   share(data) {
+
     if (!this.isReady()) {
       throw new Error(
         "카카오 SDK가 초기화되지 않았습니다. JavaScript 키와 SDK 로딩을 확인하세요."
       );
     }
 
-    if (!data || typeof data !== "object") {
+    if (
+      !data ||
+      typeof data !== "object"
+    ) {
       throw new Error(
         "공유할 시설 정보가 올바르지 않습니다."
       );
@@ -181,7 +377,7 @@ window.KakaoShare = {
     }
 
     // ------------------------------------------------------
-    // 시설 기본 정보
+    // 기본 정보
     // ------------------------------------------------------
 
     const title = getKakaoText(
@@ -191,7 +387,7 @@ window.KakaoShare = {
 
     const type = getKakaoText(
       data.type,
-      "시설 정보"
+      "추천 장소"
     );
 
     const address = getKakaoText(
@@ -214,19 +410,11 @@ window.KakaoShare = {
     );
 
     // ------------------------------------------------------
-    // 설명 구성
+    // 소개 설명 생성
     // ------------------------------------------------------
 
-    const description = [
-      type,
-      address,
-      hours,
-      blogReview !== "정보 없음"
-        ? `블로그 리뷰 ${blogReview}`
-        : ""
-    ]
-      .filter(Boolean)
-      .join(" · ");
+    const description =
+      createKakaoDescription(data);
 
     // ------------------------------------------------------
     // 대표 이미지 확인
@@ -244,12 +432,12 @@ window.KakaoShare = {
 
     // ------------------------------------------------------
     // 상세보기 URL 생성
-    //
-    // TravelShareUtils가 기존에 생성하던 URL을 그대로 사용
     // ------------------------------------------------------
 
     const fullPreviewUrl =
-      window.TravelShareUtils.makePreviewUrl(data);
+      window.TravelShareUtils.makePreviewUrl(
+        data
+      );
 
     if (!fullPreviewUrl) {
       throw new Error(
@@ -258,30 +446,51 @@ window.KakaoShare = {
     }
 
     // ------------------------------------------------------
-    // 핵심 수정:
     // 전체 URL -> 상대 경로 변환
     // ------------------------------------------------------
 
     const previewUrl =
-      makeKakaoRelativePath(fullPreviewUrl);
+      makeKakaoRelativePath(
+        fullPreviewUrl
+      );
 
-    // 최종 주소 확인용
     const finalPreviewUrl =
       `${KAKAO_BASE_URL}/${previewUrl}`;
 
-    console.log("[KAKAO] Original preview URL:");
-    console.log(fullPreviewUrl);
+    // ------------------------------------------------------
+    // 디버깅 로그
+    // ------------------------------------------------------
 
-    console.log("[KAKAO] Template PREVIEW_URL:");
-    console.log(previewUrl);
+    console.log(
+      "[KAKAO] Facility:",
+      title
+    );
 
-    console.log("[KAKAO] Final button URL:");
-    console.log(finalPreviewUrl);
+    console.log(
+      "[KAKAO] Description:",
+      description
+    );
+
+    console.log(
+      "[KAKAO] Original preview URL:",
+      fullPreviewUrl
+    );
+
+    console.log(
+      "[KAKAO] Template PREVIEW_URL:",
+      previewUrl
+    );
+
+    console.log(
+      "[KAKAO] Final button URL:",
+      finalPreviewUrl
+    );
 
     // ------------------------------------------------------
     // 템플릿 사용자 인자
     //
-    // 개발자 페이지의 변수명과 대소문자까지 일치해야 함
+    // 카카오 개발자 페이지에 등록한 변수명과
+    // 대소문자까지 정확히 일치해야 합니다.
     // ------------------------------------------------------
 
     const templateArgs = {
@@ -295,7 +504,6 @@ window.KakaoShare = {
 
       IMAGE_URL: imageUrl,
 
-      // 반드시 상대 경로로 전달
       PREVIEW_URL: previewUrl
     };
 
@@ -324,6 +532,7 @@ window.KakaoShare = {
   // --------------------------------------------------------
 
   startNavi(data) {
+
     if (!this.isReady()) {
       alert(
         "카카오 SDK가 초기화되지 않았습니다."
@@ -341,8 +550,13 @@ window.KakaoShare = {
       return;
     }
 
-    const latitude = Number(data.latitude);
-    const longitude = Number(data.longitude);
+    const latitude = Number(
+      data.latitude
+    );
+
+    const longitude = Number(
+      data.longitude
+    );
 
     if (
       !Number.isFinite(latitude) ||
@@ -372,7 +586,7 @@ window.KakaoShare = {
 };
 
 // =========================================================
-// 7. 초기화 로그
+// 10. 초기화 로그
 // =========================================================
 
 console.log(

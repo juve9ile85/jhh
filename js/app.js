@@ -1,473 +1,635 @@
 
 /* =========================================================
-   TRAVEL CONTENT MANAGER
-   LocalStorage + Preview + Kakao Share
+   SPA & SAUNA INFORMATION MANAGER
+   Original JSON + LocalStorage Changes
 ========================================================= */
 
-const STORAGE_KEY = "JMH_TRAVEL_CONTENTS_V1";
+const DATA_URL = "./data_enriched.json";
+const STORAGE_KEY = "JMH_SPA_MANAGER_CHANGES_V1";
 
+let originalData = {};
 let editingId = null;
+let allItems = [];
 
-const $ = (id) => document.getElementById(id);
+const $ = id => document.getElementById(id);
 
-const form = $("travelForm");
+const form = $("spaForm");
 
 /* =========================================================
-   데이터 인코딩 / 공유 URL
+   유틸리티
 ========================================================= */
 
-window.TravelShareUtils = {
+function makeId() {
+  return "new_" + Date.now() + "_" +
+    Math.random().toString(36).slice(2, 8);
+}
 
-  encodeData(data) {
+function toNumber(value, fallback = null) {
+  if (value === "" || value === null || value === undefined) {
+    return fallback;
+  }
 
-    const bytes = new TextEncoder().encode(
-      JSON.stringify(data)
-    );
+  const number = Number(value);
+  return Number.isFinite(number) ? number : fallback;
+}
 
-    let binary = "";
+function normalizeText(value) {
+  return String(value ?? "")
+    .normalize("NFC")
+    .replace(/\s+/g, "")
+    .replace(/[.,·\-()（）]/g, "")
+    .toLowerCase();
+}
 
-    bytes.forEach(byte => {
-      binary += String.fromCharCode(byte);
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#039;"
+  })[char]);
+}
+
+function getStorage() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+
+    return {
+      overrides: saved.overrides || {},
+      additions: Array.isArray(saved.additions) ? saved.additions : [],
+      deletedIds: Array.isArray(saved.deletedIds) ? saved.deletedIds : []
+    };
+  } catch (error) {
+    console.error("LocalStorage 읽기 오류:", error);
+
+    return {
+      overrides: {},
+      additions: [],
+      deletedIds: []
+    };
+  }
+}
+
+function setStorage(data) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+}
+
+function getItemKey(item) {
+  return String(item["시설 ID"]);
+}
+
+/* =========================================================
+   원본 JSON 로딩
+========================================================= */
+
+async function loadOriginalData() {
+  $("dataStatus").textContent = "데이터 로딩 중";
+
+  try {
+    const response = await fetch(DATA_URL, {
+      cache: "no-store"
     });
 
-    return btoa(binary)
-      .replace(/\+/g, "-")
-      .replace(/\//g, "_")
-      .replace(/=/g, "");
-  },
-
-  makePreviewUrl(data, action = "") {
-
-    const url = new URL(
-      "preview.html",
-      window.location.href
-    );
-
-    if (action) {
-      url.searchParams.set("action", action);
+    if (!response.ok) {
+      throw new Error(
+        `JSON 파일을 읽지 못했습니다. HTTP ${response.status}`
+      );
     }
 
-    url.hash = "data=" + this.encodeData(data);
+    const data = await response.json();
 
-    return url.href;
-  }
+    if (!data || typeof data !== "object" || Array.isArray(data)) {
+      throw new Error("JSON 최상위 구조가 지역별 객체 형식이 아닙니다.");
+    }
 
-};
+    originalData = data;
 
-/* =========================================================
-   저장 데이터
-========================================================= */
+    buildAllItems();
 
-function getSavedItems() {
+    $("dataStatus").textContent = "원본 데이터 연결 완료";
 
-  try {
-
-    const data = JSON.parse(
-      localStorage.getItem(STORAGE_KEY) || "[]"
-    );
-
-    return Array.isArray(data) ? data : [];
+    renderAll();
 
   } catch (error) {
+    console.error("원본 JSON 로딩 실패:", error);
 
-    console.error("저장 데이터 읽기 오류:", error);
+    $("dataStatus").textContent = "데이터 로딩 실패";
 
-    return [];
+    $("savedList").innerHTML = `
+      <div class="empty-state error-state">
+        <strong>data_enriched.json을 불러오지 못했습니다.</strong>
+        <p>${escapeHtml(error.message)}</p>
+        <p>index.html과 같은 폴더에 JSON 파일이 있는지 확인하세요.</p>
+        <p>파일을 직접 열지 말고 GitHub Pages 또는 로컬 웹서버에서 실행하세요.</p>
+      </div>
+    `;
 
+    showMessage("원본 JSON 파일을 불러오지 못했습니다.", "error");
   }
-
 }
 
-function saveItems(items) {
+/* =========================================================
+   원본 데이터 + 변경사항 병합
+========================================================= */
 
-  localStorage.setItem(
-    STORAGE_KEY,
-    JSON.stringify(items)
+function buildAllItems() {
+  const storage = getStorage();
+
+  const deleted = new Set(storage.deletedIds.map(String));
+  const overrides = storage.overrides;
+
+  const result = [];
+
+  Object.entries(originalData).forEach(([region, facilities]) => {
+    if (!Array.isArray(facilities)) return;
+
+    facilities.forEach(original => {
+      const id = String(original["시설 ID"]);
+
+      if (deleted.has(id)) return;
+
+      const merged = {
+        ...original,
+        ...(overrides[id] || {}),
+        __region: (overrides[id] || {}).__region || region,
+        __isNew: false
+      };
+
+      result.push(merged);
+    });
+  });
+
+  storage.additions.forEach(item => {
+    if (!deleted.has(String(item["시설 ID"]))) {
+      result.push({
+        ...item,
+        __region: item.__region || "",
+        __isNew: true
+      });
+    }
+  });
+
+  allItems = result;
+}
+
+/* =========================================================
+   Scola 데이터 신뢰성 검사
+   시설명 + 주소가 모두 일치해야 사용
+========================================================= */
+
+function isScolaVerified(item) {
+  const scola = item.scola;
+
+  if (!scola || !scola.matched) return false;
+
+  const facilityName = normalizeText(item["시설명"]);
+  const scolaName = normalizeText(scola.name);
+
+  const facilityAddress = normalizeText(
+    item["원본 주소"] || item["상세주소"]
   );
 
+  const scolaAddress = normalizeText(scola.road_address);
+
+  if (!facilityName || !scolaName ||
+      !facilityAddress || !scolaAddress) {
+    return false;
+  }
+
+  return facilityName === scolaName &&
+    facilityAddress === scolaAddress;
 }
 
 /* =========================================================
-   입력 데이터 수집
+   지역 / 유형 목록
 ========================================================= */
 
-function getFormData() {
+function renderFilters() {
+  const regionSelect = $("regionFilter");
+  const typeSelect = $("typeFilter");
 
-  return {
+  const selectedRegion = regionSelect.value;
+  const selectedType = typeSelect.value;
 
-    id: editingId || createId(),
+  const regions = [...new Set(
+    allItems.map(item => item.__region).filter(Boolean)
+  )].sort((a, b) => a.localeCompare(b, "ko"));
 
-    title: $("title").value.trim(),
+  const types = [...new Set(
+    allItems.map(item => item["유형"]).filter(Boolean)
+  )].sort((a, b) => a.localeCompare(b, "ko"));
 
-    description: $("description").value.trim(),
+  regionSelect.innerHTML =
+    '<option value="">전체 지역</option>' +
+    regions.map(region =>
+      `<option value="${escapeHtml(region)}">${escapeHtml(region)}</option>`
+    ).join("");
 
-    imageUrl: $("imageUrl").value.trim(),
+  typeSelect.innerHTML =
+    '<option value="">전체 유형</option>' +
+    types.map(type =>
+      `<option value="${escapeHtml(type)}">${escapeHtml(type)}</option>`
+    ).join("");
 
-    address: $("address").value.trim(),
-
-    latitude: Number($("latitude").value),
-
-    longitude: Number($("longitude").value),
-
-    detailUrl: $("detailUrl").value.trim(),
-
-    updatedAt: new Date().toISOString()
-
-  };
-
-}
-
-function createId() {
-
-  if (window.crypto && crypto.randomUUID) {
-    return crypto.randomUUID();
-  }
-
-  return "travel_" + Date.now() + "_" +
-    Math.random().toString(36).slice(2);
-
+  regionSelect.value = regions.includes(selectedRegion) ? selectedRegion : "";
+  typeSelect.value = types.includes(selectedType) ? selectedType : "";
 }
 
 /* =========================================================
-   데이터 검증
+   목록 필터링
 ========================================================= */
 
-function validateData(data) {
+function getFilteredItems() {
+  const keyword = normalizeText($("searchInput").value);
+  const region = $("regionFilter").value;
+  const type = $("typeFilter").value;
 
-  if (!data.title) {
-    return "여행지 제목을 입력하세요.";
-  }
+  return allItems.filter(item => {
+    if (region && item.__region !== region) return false;
+    if (type && item["유형"] !== type) return false;
 
-  if (!data.description) {
-    return "여행지 설명을 입력하세요.";
-  }
+    if (!keyword) return true;
 
-  if (!data.imageUrl) {
-    return "대표 이미지 URL을 입력하세요.";
-  }
+    const searchable = [
+      item["시설명"],
+      item["시도"],
+      item["시군구"],
+      item["읍면동"],
+      item["상세주소"],
+      item["원본 주소"],
+      item["연락처"],
+      item["유형"],
+      item["scola"]?.name,
+      item["scola"]?.naver_place_id
+    ].map(normalizeText).join(" ");
 
-  try {
-
-    const image = new URL(data.imageUrl);
-
-    if (image.protocol !== "https:") {
-      return "이미지 주소는 HTTPS 주소를 사용하세요.";
-    }
-
-  } catch (error) {
-
-    return "올바른 이미지 URL을 입력하세요.";
-
-  }
-
-  if (!data.address) {
-    return "여행지 주소를 입력하세요.";
-  }
-
-  if (
-    !Number.isFinite(data.latitude) ||
-    data.latitude < -90 ||
-    data.latitude > 90
-  ) {
-    return "위도를 올바르게 입력하세요.";
-  }
-
-  if (
-    !Number.isFinite(data.longitude) ||
-    data.longitude < -180 ||
-    data.longitude > 180
-  ) {
-    return "경도를 올바르게 입력하세요.";
-  }
-
-  if (data.detailUrl) {
-
-    try {
-
-      const detail = new URL(data.detailUrl);
-
-      if (!["http:", "https:"].includes(detail.protocol)) {
-        return "상세 페이지 주소를 확인하세요.";
-      }
-
-    } catch (error) {
-
-      return "상세 페이지 URL이 올바르지 않습니다.";
-
-    }
-
-  }
-
-  return null;
-
+    return searchable.includes(keyword);
+  });
 }
 
 /* =========================================================
-   메시지 표시
+   목록 출력
 ========================================================= */
 
-function showMessage(message, type = "success") {
-
-  const el = $("message");
-
-  el.textContent = message;
-
-  el.className = "message " + type;
-
-}
-
-/* =========================================================
-   이미지 미리보기
-========================================================= */
-
-function updateImagePreview(url) {
-
-  const img = $("imagePreview");
-
-  const placeholder = $("imagePlaceholder");
-
-  img.style.display = "none";
-
-  placeholder.style.display = "block";
-
-  if (!url) return;
-
-  img.onload = () => {
-
-    img.style.display = "block";
-
-    placeholder.style.display = "none";
-
-  };
-
-  img.onerror = () => {
-
-    img.style.display = "none";
-
-    placeholder.style.display = "block";
-
-    placeholder.textContent = "IMAGE LOAD FAILED";
-
-  };
-
-  img.src = url;
-
-}
-
-/* =========================================================
-   저장하기
-========================================================= */
-
-function saveTravel() {
-
-  const data = getFormData();
-
-  const error = validateData(data);
-
-  if (error) {
-
-    showMessage(error, "error");
-
-    return;
-
-  }
-
-  const items = getSavedItems();
-
-  const index = items.findIndex(
-    item => item.id === data.id
-  );
-
-  if (index >= 0) {
-
-    items[index] = data;
-
-  } else {
-
-    items.unshift(data);
-
-  }
-
-  try {
-
-    saveItems(items);
-
-    editingId = data.id;
-
-    renderSavedList();
-
-    showMessage("여행지 정보가 저장되었습니다.");
-
-  } catch (error) {
-
-    console.error("저장 오류:", error);
-
-    showMessage(
-      "저장에 실패했습니다. 브라우저 저장 공간을 확인하세요.",
-      "error"
-    );
-
-  }
-
-}
-
-/* =========================================================
-   저장 목록 출력
-========================================================= */
-
-function renderSavedList() {
-
-  const items = getSavedItems();
-
+function renderList() {
   const list = $("savedList");
+  const items = getFilteredItems();
 
   $("savedCount").textContent = items.length;
+  $("totalCount").textContent = allItems.length;
 
   if (!items.length) {
-
     list.innerHTML = `
-            <div class="empty-state">
-                저장된 여행지가 없습니다.
-            </div>
-        `;
-
+      <div class="empty-state">
+        검색 결과가 없습니다.
+      </div>
+    `;
     return;
-
   }
 
-  list.innerHTML = "";
+  const fragment = document.createDocumentFragment();
 
   items.forEach(item => {
-
-    const row = document.createElement("div");
-
+    const row = document.createElement("article");
     row.className = "saved-item";
 
+    const verified = isScolaVerified(item);
+    const thumbnail = verified ? item.scola.thumbnail : "";
+
     const image = document.createElement("img");
+    image.className = "saved-thumb";
+    image.alt = item["시설명"] || "시설 이미지";
 
-    image.src = item.imageUrl;
-
-    image.alt = item.title;
+    if (thumbnail) {
+      image.src = thumbnail;
+    } else {
+      image.classList.add("no-image");
+    }
 
     image.onerror = () => {
-      image.style.visibility = "hidden";
+      image.removeAttribute("src");
+      image.classList.add("no-image");
     };
 
     const info = document.createElement("div");
-
     info.className = "saved-info";
 
     const title = document.createElement("strong");
+    title.textContent = item["시설명"] || "시설명 없음";
 
-    title.textContent = item.title;
+    const location = document.createElement("small");
+    location.textContent = [
+      item.__region,
+      item["시군구"],
+      item["유형"]
+    ].filter(Boolean).join(" · ");
 
-    const date = document.createElement("small");
+    const address = document.createElement("small");
+    address.textContent =
+      item["원본 주소"] || item["상세주소"] || "주소 정보 없음";
 
-    date.textContent = item.address;
+    const review = document.createElement("small");
+    review.textContent = verified
+      ? `방문자 리뷰 ${item.scola.visitor_review_count ?? 0} · 블로그 리뷰 ${item.scola.blog_review_count ?? 0}`
+      : `기본 리뷰 ${item["리뷰 수"] ?? 0}건 · Scola 정보 미확인`;
+
+    info.append(title, location, address, review);
 
     const controls = document.createElement("div");
-
     controls.className = "saved-controls";
 
     const editBtn = document.createElement("button");
-
     editBtn.type = "button";
-
-    editBtn.textContent = "불러오기";
-
+    editBtn.textContent = "수정";
     editBtn.addEventListener("click", () => {
-      loadTravel(item.id);
+      loadItem(item["시설 ID"]);
     });
 
     const deleteBtn = document.createElement("button");
-
     deleteBtn.type = "button";
-
     deleteBtn.className = "delete-btn";
-
     deleteBtn.textContent = "삭제";
-
     deleteBtn.addEventListener("click", () => {
-      deleteTravel(item.id);
+      deleteItem(item["시설 ID"]);
     });
 
-    info.append(title, date);
-
     controls.append(editBtn, deleteBtn);
-
     row.append(image, info, controls);
-
-    list.appendChild(row);
-
+    fragment.appendChild(row);
   });
 
+  list.replaceChildren(fragment);
 }
 
 /* =========================================================
-   저장된 여행지 불러오기
+   전체 렌더링
 ========================================================= */
 
-function loadTravel(id) {
+function renderAll() {
+  renderFilters();
+  renderList();
 
-  const item = getSavedItems().find(
-    data => data.id === id
+  const storage = getStorage();
+
+  const changedCount =
+    Object.keys(storage.overrides).length +
+    storage.additions.length +
+    storage.deletedIds.length;
+
+  $("modifiedCount").textContent = `변경 ${changedCount}건`;
+}
+
+/* =========================================================
+   폼 데이터 수집
+========================================================= */
+
+function getFormData() {
+  const current = editingId
+    ? allItems.find(item => String(item["시설 ID"]) === String(editingId))
+    : null;
+
+  const oldScola = current?.scola || {};
+
+  const scola = {
+    ...oldScola,
+    matched: $("scolaMatched").value === "true",
+    match_score: toNumber($("scolaScore").value),
+    address_hit: $("scolaAddressHit").value === "true",
+    query: $("scolaQuery").value.trim(),
+    id: toNumber($("scolaId").value, $("scolaId").value.trim() || null),
+    name: $("scolaName").value.trim(),
+    naver_place_id: $("naverPlaceId").value.trim(),
+    visitor_review_count: toNumber($("visitorReviews").value),
+    blog_review_count: toNumber($("blogReviews").value),
+    thumbnail: $("thumbnail").value.trim(),
+    road_address: $("roadAddress").value.trim(),
+    business_hours: $("scolaHours").value.trim()
+  };
+
+  return {
+    ...(current || {}),
+    "시설 ID": editingId || makeId(),
+    "시설명": $("facilityName").value.trim(),
+    "유형 코드": $("typeCode").value.trim(),
+    "유형": $("facilityType").value.trim(),
+    "영업시간": $("businessHours").value.trim(),
+    "시도": $("province").value.trim(),
+    "시군구": $("district").value.trim(),
+    "읍면동": $("town").value.trim(),
+    "상세주소": $("detailAddress").value.trim(),
+    "원본 주소": $("originalAddress").value.trim(),
+    "연락처": $("phone").value.trim(),
+    "원본 전화번호": $("originalPhone").value.trim(),
+    "위도": toNumber($("latitude").value),
+    "경도": toNumber($("longitude").value),
+    "평균 평점": toNumber($("rating").value, 0),
+    "리뷰 수": toNumber($("reviewCount").value, 0),
+    "조회 수": toNumber($("viewCount").value, 0),
+    "공유 수": toNumber($("shareCount").value, 0),
+    "사우나실 보유": $("saunaRoom").value,
+    "면적(㎡)": toNumber($("area").value),
+    "scola": scola,
+    __region: $("region").value.trim(),
+    __isNew: current ? current.__isNew : !editingId
+  };
+}
+
+/* =========================================================
+   폼 검증
+========================================================= */
+
+function validateItem(item) {
+  if (!item["시설명"]) return "시설명을 입력하세요.";
+  if (!item.__region) return "지역 키를 입력하세요.";
+
+  if (item["위도"] !== null &&
+      (item["위도"] < -90 || item["위도"] > 90)) {
+    return "위도 값이 올바르지 않습니다.";
+  }
+
+  if (item["경도"] !== null &&
+      (item["경도"] < -180 || item["경도"] > 180)) {
+    return "경도 값이 올바르지 않습니다.";
+  }
+
+  if (item.scola.thumbnail) {
+    try {
+      const url = new URL(item.scola.thumbnail);
+      if (!["http:", "https:"].includes(url.protocol)) {
+        return "썸네일 URL을 확인하세요.";
+      }
+    } catch {
+      return "썸네일 URL 형식이 올바르지 않습니다.";
+    }
+  }
+
+  return null;
+}
+
+/* =========================================================
+   저장
+========================================================= */
+
+function saveItem(event) {
+  event.preventDefault();
+
+  const item = getFormData();
+  const error = validateItem(item);
+
+  if (error) {
+    showMessage(error, "error");
+    return;
+  }
+
+  const storage = getStorage();
+  const id = String(item["시설 ID"]);
+
+  delete item.__isNew;
+
+  if (editingId) {
+    const existing = allItems.find(
+      row => String(row["시설 ID"]) === id
+    );
+
+    if (existing?.__isNew) {
+      const index = storage.additions.findIndex(
+        row => String(row["시설 ID"]) === id
+      );
+
+      if (index >= 0) {
+        storage.additions[index] = item;
+      }
+    } else {
+      const cleanItem = { ...item };
+      delete cleanItem.__region;
+
+      storage.overrides[id] = {
+        ...cleanItem,
+        __region: item.__region
+      };
+    }
+  } else {
+    storage.additions.unshift(item);
+  }
+
+  storage.deletedIds = storage.deletedIds.filter(
+    deletedId => String(deletedId) !== id
+  );
+
+  try {
+    setStorage(storage);
+    editingId = id;
+
+    buildAllItems();
+    renderAll();
+
+    showMessage("시설 정보가 저장되었습니다.");
+  } catch (error) {
+    console.error("저장 오류:", error);
+    showMessage(
+      "저장 공간이 부족합니다. 브라우저 저장소를 확인하세요.",
+      "error"
+    );
+  }
+}
+
+/* =========================================================
+   항목 불러오기
+========================================================= */
+
+function loadItem(id) {
+  const item = allItems.find(
+    row => String(row["시설 ID"]) === String(id)
   );
 
   if (!item) return;
 
-  editingId = item.id;
+  editingId = String(item["시설 ID"]);
 
-  $("title").value = item.title;
+  $("facilityId").value = item["시설 ID"] ?? "";
+  $("region").value = item.__region ?? "";
+  $("facilityName").value = item["시설명"] ?? "";
+  $("typeCode").value = item["유형 코드"] ?? "";
+  $("facilityType").value = item["유형"] ?? "";
+  $("businessHours").value = item["영업시간"] ?? "";
+  $("province").value = item["시도"] ?? "";
+  $("district").value = item["시군구"] ?? "";
+  $("town").value = item["읍면동"] ?? "";
+  $("detailAddress").value = item["상세주소"] ?? "";
+  $("originalAddress").value = item["원본 주소"] ?? "";
+  $("phone").value = item["연락처"] ?? "";
+  $("originalPhone").value = item["원본 전화번호"] ?? "";
+  $("latitude").value = item["위도"] ?? "";
+  $("longitude").value = item["경도"] ?? "";
+  $("rating").value = item["평균 평점"] ?? "";
+  $("reviewCount").value = item["리뷰 수"] ?? "";
+  $("viewCount").value = item["조회 수"] ?? "";
+  $("shareCount").value = item["공유 수"] ?? "";
+  $("saunaRoom").value = item["사우나실 보유"] ?? "";
+  $("area").value = item["면적(㎡)"] ?? "";
 
-  $("description").value = item.description;
+  const s = item.scola || {};
 
-  $("imageUrl").value = item.imageUrl;
+  $("scolaMatched").value = String(!!s.matched);
+  $("scolaScore").value = s.match_score ?? "";
+  $("scolaAddressHit").value = String(!!s.address_hit);
+  $("scolaId").value = s.id ?? "";
+  $("scolaQuery").value = s.query ?? "";
+  $("scolaName").value = s.name ?? "";
+  $("naverPlaceId").value = s.naver_place_id ?? "";
+  $("visitorReviews").value = s.visitor_review_count ?? "";
+  $("blogReviews").value = s.blog_review_count ?? "";
+  $("thumbnail").value = s.thumbnail ?? "";
+  $("roadAddress").value = s.road_address ?? "";
+  $("scolaHours").value = s.business_hours ?? "";
 
-  $("address").value = item.address;
-
-  $("latitude").value = item.latitude;
-
-  $("longitude").value = item.longitude;
-
-  $("detailUrl").value = item.detailUrl || "";
-
-  updateImagePreview(item.imageUrl);
-
-  updateDescriptionCount();
-
-  showMessage("저장된 여행지를 불러왔습니다.");
+  showMessage("시설 정보를 불러왔습니다.");
 
   window.scrollTo({
     top: 0,
     behavior: "smooth"
   });
-
 }
 
 /* =========================================================
-   여행지 삭제
+   삭제
 ========================================================= */
 
-function deleteTravel(id) {
+function deleteItem(id) {
+  const item = allItems.find(
+    row => String(row["시설 ID"]) === String(id)
+  );
 
-  if (!confirm("이 여행지 정보를 삭제하시겠습니까?")) {
+  if (!item) return;
+
+  if (!confirm(`"${item["시설명"]}" 시설을 삭제하시겠습니까?`)) {
     return;
   }
 
-  const items = getSavedItems().filter(
-    item => item.id !== id
+  const storage = getStorage();
+  const key = String(id);
+
+  storage.additions = storage.additions.filter(
+    row => String(row["시설 ID"]) !== key
   );
 
-  saveItems(items);
+  delete storage.overrides[key];
 
-  if (editingId === id) {
+  if (!storage.deletedIds.includes(key)) {
+    storage.deletedIds.push(key);
+  }
+
+  setStorage(storage);
+
+  if (editingId === key) {
     resetForm();
   }
 
-  renderSavedList();
+  buildAllItems();
+  renderAll();
 
-  showMessage("여행지 정보가 삭제되었습니다.");
-
+  showMessage("시설 정보가 삭제되었습니다.");
 }
 
 /* =========================================================
@@ -475,153 +637,111 @@ function deleteTravel(id) {
 ========================================================= */
 
 function resetForm() {
-
   form.reset();
-
   editingId = null;
 
-  $("imagePreview").style.display = "none";
+  $("facilityId").value = "";
 
-  $("imagePreview").removeAttribute("src");
-
-  $("imagePlaceholder").style.display = "block";
-
-  $("imagePlaceholder").textContent = "IMAGE PREVIEW";
-
-  updateDescriptionCount();
-
-  showMessage("새로운 여행지를 작성할 수 있습니다.");
-
+  showMessage("새 시설 정보를 입력할 수 있습니다.");
 }
 
 /* =========================================================
-   미리보기
+   메시지
 ========================================================= */
 
-function openPreview() {
+function showMessage(message, type = "success") {
+  const el = $("message");
 
-  const data = getFormData();
+  el.textContent = message;
+  el.className = "message " + type;
+}
 
-  const error = validateData(data);
+/* =========================================================
+   전체 JSON 내보내기
+========================================================= */
 
-  if (error) {
+function exportJson() {
+  const output = {};
 
-    showMessage(error, "error");
+  allItems.forEach(item => {
+    const region = item.__region || item["시도"] || "기타";
 
-    return;
+    if (!output[region]) {
+      output[region] = [];
+    }
 
-  }
+    const cleanItem = { ...item };
 
-  const url = TravelShareUtils.makePreviewUrl(data);
+    delete cleanItem.__region;
+    delete cleanItem.__isNew;
 
-  window.open(
-    url,
-    "_blank",
-    "noopener"
+    output[region].push(cleanItem);
+  });
+
+  const blob = new Blob(
+    [JSON.stringify(output, null, 2)],
+    { type: "application/json;charset=utf-8" }
   );
 
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+
+  link.href = url;
+  link.download = "data_enriched_updated.json";
+
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+
+  URL.revokeObjectURL(url);
+
+  showMessage("전체 시설 JSON 파일을 내보냈습니다.");
 }
 
 /* =========================================================
-   카카오톡 공유
+   변경사항 초기화
 ========================================================= */
 
-async function shareTravel() {
-
-  const data = getFormData();
-
-  const error = validateData(data);
-
-  if (error) {
-
-    showMessage(error, "error");
-
+function resetChanges() {
+  if (!confirm(
+    "브라우저에 저장된 신규 등록·수정·삭제 기록을 모두 초기화할까요?"
+  )) {
     return;
-
   }
 
-  try {
+  localStorage.removeItem(STORAGE_KEY);
 
-    if (!window.KakaoShare) {
-      throw new Error("카카오톡 모듈을 불러오지 못했습니다.");
-    }
+  editingId = null;
+  form.reset();
 
-    if (!KakaoShare.isReady()) {
+  buildAllItems();
+  renderAll();
 
-      throw new Error(
-        "카카오 JavaScript 키를 확인하세요."
-      );
-
-    }
-
-    $("shareBtn").disabled = true;
-
-    $("shareBtn").textContent = "공유창 여는 중...";
-
-    await KakaoShare.share(data);
-
-    showMessage(
-      "카카오톡 공유 요청이 완료되었습니다."
-    );
-
-  } catch (error) {
-
-    console.error("Kakao Share Error:", error);
-
-    showMessage(
-      error.message || "카카오톡 공유에 실패했습니다.",
-      "error"
-    );
-
-  } finally {
-
-    $("shareBtn").disabled = false;
-
-    $("shareBtn").innerHTML =
-      '<span class="kakao-icon">K</span> 카카오톡 공유';
-
-  }
-
-}
-
-/* =========================================================
-   글자 수
-========================================================= */
-
-function updateDescriptionCount() {
-
-  $("descriptionCount").textContent =
-    $("description").value.length;
-
+  showMessage("변경사항을 초기화했습니다.");
 }
 
 /* =========================================================
    이벤트 등록
 ========================================================= */
 
-$("imageUrl").addEventListener("input", event => {
-
-  updateImagePreview(event.target.value);
-
-});
-
-$("description").addEventListener("input", updateDescriptionCount);
-
-$("saveBtn").addEventListener("click", saveTravel);
+form.addEventListener("submit", saveItem);
 
 $("newBtn").addEventListener("click", resetForm);
 
-$("previewBtn").addEventListener("click", openPreview);
+$("searchInput").addEventListener("input", renderList);
 
-$("shareBtn").addEventListener("click", shareTravel);
+$("regionFilter").addEventListener("change", renderList);
+
+$("typeFilter").addEventListener("change", renderList);
+
+$("exportBtn").addEventListener("click", exportJson);
+
+$("resetChangesBtn").addEventListener("click", resetChanges);
 
 /* =========================================================
-   초기화
+   시작
 ========================================================= */
 
-renderSavedList();
+loadOriginalData();
 
-updateDescriptionCount();
-
-console.log("[TRAVEL MANAGER] Initialized");
-
+console.log("[SPA MANAGER] Initialized");

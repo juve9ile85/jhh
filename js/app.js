@@ -2,6 +2,7 @@
 /* =========================================================
    SPA & SAUNA INFORMATION MANAGER
    Original JSON + LocalStorage Changes
+   Kakao Talk Share Integration
 ========================================================= */
 
 const DATA_URL = "./data_enriched.json";
@@ -89,6 +90,84 @@ function getItemKey(item) {
 }
 
 /* =========================================================
+   공유 URL 생성
+   kakao.js에서 TravelShareUtils.makePreviewUrl() 사용
+========================================================= */
+
+function encodeShareData(data) {
+  const json = JSON.stringify(data);
+  const bytes = new TextEncoder().encode(json);
+
+  let binary = "";
+
+  bytes.forEach(byte => {
+    binary += String.fromCharCode(byte);
+  });
+
+  return btoa(binary)
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/g, "");
+}
+
+function makePreviewUrl(data, mode = "") {
+  /*
+    티맵 길안내 버튼:
+    좌표가 있으면 티맵 앱으로 직접 연결
+  */
+
+  if (mode === "tmap") {
+    const latitude = Number(data.latitude);
+    const longitude = Number(data.longitude);
+
+    if (
+      Number.isFinite(latitude) &&
+      Number.isFinite(longitude) &&
+      latitude >= -90 &&
+      latitude <= 90 &&
+      longitude >= -180 &&
+      longitude <= 180 &&
+      !(latitude === 0 && longitude === 0)
+    ) {
+      const params = new URLSearchParams({
+        goalname: data.title || "목적지",
+        goalx: String(longitude),
+        goaly: String(latitude)
+      });
+
+      return "tmap://route?" + params.toString();
+    }
+  }
+
+  /*
+    상세 정보 버튼:
+    preview.html에 공유 데이터를 전달
+  */
+
+  const encoded = encodeShareData(data);
+
+  const basePath = window.location.pathname
+    .replace(/index\.html$/i, "")
+    .replace(/\/?$/, "/");
+
+  return (
+    window.location.origin +
+    basePath +
+    "preview.html#data=" +
+    encoded
+  );
+}
+
+/*
+  kakao.js가 사용하는 전역 유틸리티
+*/
+
+window.TravelShareUtils = {
+  makePreviewUrl,
+  encodeShareData
+};
+
+/* =========================================================
    주소 정규화
 ========================================================= */
 
@@ -100,17 +179,8 @@ function extractRoadAddress(value) {
 
   if (!address) return null;
 
-  /*
-    도로명 + 건물번호 추출
-
-    예:
-    공항대로 593
-    공항대로593
-    공항대로 593-1
-  */
-
   const match = address.match(
-    /([가-힣0-9]+(?:대로|로|길))\s*(\d+(?:-\d+)?)/ 
+    /([가-힣0-9]+(?:대로|로|길))\s*(\d+(?:-\d+)?)/
   );
 
   if (!match) return null;
@@ -127,8 +197,10 @@ function isSameRoadAddress(address1, address2) {
 
   if (!a || !b) return false;
 
-  return a.road === b.road &&
-    a.number === b.number;
+  return (
+    a.road === b.road &&
+    a.number === b.number
+  );
 }
 
 /* =========================================================
@@ -202,7 +274,6 @@ function buildAllItems() {
   );
 
   const overrides = storage.overrides;
-
   const result = [];
 
   Object.entries(originalData).forEach(
@@ -242,8 +313,7 @@ function buildAllItems() {
 
 /* =========================================================
    Scola 데이터 신뢰성 검사
-
-   반드시 시설명 + 주소 모두 일치해야 사용
+   시설명 + 주소 모두 일치해야 사용
 ========================================================= */
 
 function isScolaVerified(item) {
@@ -280,13 +350,6 @@ function isScolaVerified(item) {
     return false;
   }
 
-  /*
-    시설명 정확히 일치
-    도로명 + 건물번호 일치
-
-    주소 전체 문자열의 표기 차이는 허용
-  */
-
   return isSameRoadAddress(
     facilityAddress,
     scolaAddress
@@ -294,13 +357,122 @@ function isScolaVerified(item) {
 }
 
 /* =========================================================
-   검증된 Scola 정보 가져오기
+   검증된 Scola 정보
 ========================================================= */
 
 function getVerifiedScola(item) {
   return isScolaVerified(item)
     ? item.scola
     : null;
+}
+
+/* =========================================================
+   카카오톡 공유 데이터 생성
+========================================================= */
+
+function createShareData(item) {
+  const scola = getVerifiedScola(item);
+
+  const title =
+    item["시설명"] || "SPA & SAUNA";
+
+  const address =
+    item["원본 주소"] ||
+    item["상세주소"] ||
+    "";
+
+  const businessHours =
+    item["영업시간"] ||
+    scola?.business_hours ||
+    "";
+
+  const description = [
+    item["유형"],
+    businessHours,
+    address
+  ].filter(Boolean).join(" · ");
+
+  const placeId =
+    scola?.naver_place_id || "";
+
+  const detailUrl = placeId
+    ? (
+        "https://map.naver.com/p/entry/place/" +
+        encodeURIComponent(placeId)
+      )
+    : "";
+
+  return {
+    title,
+    description,
+
+    // 시설명과 주소가 검증된 Scola 썸네일만 사용
+    imageUrl: scola?.thumbnail || "",
+
+    address,
+
+    latitude: item["위도"] ?? "",
+    longitude: item["경도"] ?? "",
+
+    detailUrl
+  };
+}
+
+/* =========================================================
+   카카오톡 공유 실행
+   kakao.js의 기존 모듈 사용
+========================================================= */
+
+async function shareFacility(item) {
+  if (
+    !window.KakaoShare ||
+    typeof window.KakaoShare.share !== "function"
+  ) {
+    showMessage(
+      "카카오 공유 모듈을 불러오지 못했습니다.",
+      "error"
+    );
+
+    console.error("[SHARE] KakaoShare module missing");
+    return;
+  }
+
+  if (!window.KakaoShare.isReady()) {
+    showMessage(
+      "카카오 SDK가 초기화되지 않았습니다. JavaScript 키와 SDK 로딩을 확인하세요.",
+      "error"
+    );
+
+    console.error("[SHARE] Kakao SDK not initialized");
+    return;
+  }
+
+  const data = createShareData(item);
+
+  /*
+    카카오 위치 공유 템플릿은 이미지 URL이 필요할 수 있음.
+    검증된 썸네일이 없는 경우 우선 SDK 호출을 진행하고
+    카카오 측 응답 오류를 확인하도록 함.
+  */
+
+  try {
+    console.log("[SHARE] Facility data:", data);
+
+    await window.KakaoShare.share(data);
+
+    showMessage(
+      `${data.title} 카카오톡 공유창을 실행했습니다.`
+    );
+
+  } catch (error) {
+    console.error("[SHARE] Kakao share error:", error);
+
+    showMessage(
+      error.message ||
+      "카카오톡 공유에 실패했습니다. 브라우저 콘솔을 확인하세요.",
+      "error"
+    );
+  }
 }
 
 /* =========================================================
@@ -392,79 +564,6 @@ function getFilteredItems() {
 }
 
 /* =========================================================
-   공유 데이터 생성
-========================================================= */
-
-function encodeShareData(data) {
-  const json = JSON.stringify(data);
-
-  const bytes = new TextEncoder().encode(json);
-
-  let binary = "";
-
-  bytes.forEach(byte => {
-    binary += String.fromCharCode(byte);
-  });
-
-  return btoa(binary)
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_")
-    .replace(/=+$/g, "");
-}
-
-/* =========================================================
-   시설 공유
-========================================================= */
-
-function shareFacility(item) {
-  const scola = getVerifiedScola(item);
-
-  const title = item["시설명"] || "스파 & 사우나";
-
-  const address =
-    item["원본 주소"] ||
-    item["상세주소"] ||
-    "";
-
-  const description = [
-    item["유형"],
-    item["영업시간"],
-    address
-  ].filter(Boolean).join(" · ");
-
-  const imageUrl =
-    scola?.thumbnail || "";
-
-  const placeId =
-    scola?.naver_place_id || "";
-
-  const detailUrl = placeId
-    ? `https://map.naver.com/p/entry/place/${encodeURIComponent(placeId)}`
-    : "";
-
-  const shareData = {
-    title,
-    description,
-    imageUrl,
-    address,
-    latitude: item["위도"] ?? "",
-    longitude: item["경도"] ?? "",
-    detailUrl
-  };
-
-  const encoded = encodeShareData(shareData);
-
-  const previewUrl =
-    `${window.location.origin}${window.location.pathname.replace(/index\.html$/, "").replace(/\/?$/, "/")}preview.html#data=${encoded}`;
-
-  window.open(
-    previewUrl,
-    "_blank",
-    "noopener,noreferrer"
-  );
-}
-
-/* =========================================================
    목록 출력
 ========================================================= */
 
@@ -493,10 +592,9 @@ function renderList() {
     row.className = "saved-item";
 
     const scola = getVerifiedScola(item);
-
-    /* 썸네일 */
-
     const thumbnail = scola?.thumbnail || "";
+
+    /* 이미지 */
 
     const image = document.createElement("img");
 
@@ -553,11 +651,13 @@ function renderList() {
       review
     );
 
-    /* 버튼 */
+    /* 버튼 영역 */
 
     const controls = document.createElement("div");
 
     controls.className = "saved-controls";
+
+    /* 수정 */
 
     const editBtn = document.createElement("button");
 
@@ -569,6 +669,8 @@ function renderList() {
       loadItem(item["시설 ID"]);
     });
 
+    /* 삭제 */
+
     const deleteBtn = document.createElement("button");
 
     deleteBtn.type = "button";
@@ -578,6 +680,8 @@ function renderList() {
     deleteBtn.addEventListener("click", () => {
       deleteItem(item["시설 ID"]);
     });
+
+    /* 카카오톡 공유 */
 
     const shareBtn = document.createElement("button");
 
@@ -819,7 +923,6 @@ function saveItem(event) {
   event.preventDefault();
 
   const item = getFormData();
-
   const error = validateItem(item);
 
   if (error) {
@@ -828,7 +931,6 @@ function saveItem(event) {
   }
 
   const storage = getStorage();
-
   const id = String(item["시설 ID"]);
 
   delete item.__isNew;
@@ -1035,7 +1137,6 @@ function deleteItem(id) {
   }
 
   const storage = getStorage();
-
   const key = String(id);
 
   storage.additions =
@@ -1128,7 +1229,6 @@ function exportJson() {
   );
 
   const url = URL.createObjectURL(blob);
-
   const link = document.createElement("a");
 
   link.href = url;
@@ -1163,7 +1263,6 @@ function resetChanges() {
   localStorage.removeItem(STORAGE_KEY);
 
   editingId = null;
-
   form.reset();
 
   buildAllItems();
@@ -1219,6 +1318,12 @@ $("resetChangesBtn").addEventListener(
 
 loadOriginalData();
 
+console.log("[SPA MANAGER] Initialized");
 console.log(
-  "[SPA MANAGER] Initialized"
+  "[SPA MANAGER] TravelShareUtils:",
+  !!window.TravelShareUtils
+);
+console.log(
+  "[SPA MANAGER] KakaoShare:",
+  !!window.KakaoShare
 );

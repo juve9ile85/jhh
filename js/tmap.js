@@ -17,6 +17,18 @@
     return;
   }
 
+  /* =====================================================
+     내비게이션 로고 이미지
+  ===================================================== */
+
+  const NAVIGATION_LOGOS = {
+    tmap: "https://play-lh.googleusercontent.com/49iwmmjM20TL_OlZucUw1y3xxA3ZmjO7ZDV_8vcGi8Ef4yq0naS7rLantFLxyUDUCBMBTzuROn1kOWvbPZAo",
+
+    kakaoNavi: "https://i.imgur.com/t3vVXpq.png",
+
+    kakaoMap: "https://i.imgur.com/OcgzkrN.png"
+  };
+
 
   /* =====================================================
      공통 텍스트 처리
@@ -153,7 +165,7 @@
 
 
   /* =====================================================
-     티맵 URL 생성
+     티맵 URL
   ===================================================== */
 
   function makeTmapUrl(data) {
@@ -271,7 +283,7 @@
 
 
   /* =====================================================
-     카카오맵 URL 생성
+     카카오맵 URL
   ===================================================== */
 
   function makeKakaoMapUrl(data) {
@@ -295,6 +307,31 @@
         getText(data.address, getText(data.title, ""))
       )
     );
+
+  }
+
+
+  /* =====================================================
+     로고 버튼 이미지 생성
+     화면에 텍스트는 표시하지 않음
+  ===================================================== */
+
+  function createLogoImage(src) {
+
+    const image = document.createElement("img");
+
+    image.src = src;
+    image.alt = "";
+    image.draggable = false;
+    image.loading = "eager";
+
+    image.onerror = function () {
+
+      console.error("[NAV LOGO] Image load failed:", src);
+
+    };
+
+    return image;
 
   }
 
@@ -338,10 +375,7 @@
 
     container.innerHTML = "";
 
-
-    /* -------------------------------------------------
-       시설명
-    ------------------------------------------------- */
+    /* 시설명 */
 
     const facilityName = getText(
       data.title,
@@ -355,9 +389,7 @@
     }
 
 
-    /* -------------------------------------------------
-       대표 이미지
-    ------------------------------------------------- */
+    /* 대표 이미지 */
 
     const image = document.createElement("img");
 
@@ -381,9 +413,7 @@
     }
 
 
-    /* -------------------------------------------------
-       콘텐츠 영역
-    ------------------------------------------------- */
+    /* 콘텐츠 영역 */
 
     const content = document.createElement("div");
     content.className = "preview-content";
@@ -395,10 +425,7 @@
     title.textContent = facilityName;
 
 
-    /* -------------------------------------------------
-       시설 설명
-       줄바꿈은 CSS white-space: pre-line으로 처리
-    ------------------------------------------------- */
+    /* 시설 설명 */
 
     const descriptionText = getText(data.description);
 
@@ -412,29 +439,18 @@
     }
 
 
-    /* -------------------------------------------------
-       시설 정보
-    ------------------------------------------------- */
+    /* 시설 정보 */
 
     const info = document.createElement("div");
     info.className = "preview-info";
 
     const rows = [
 
-      createInfoRow(
-        "시설 유형",
-        getText(data.type)
-      ),
+      createInfoRow("시설 유형", getText(data.type)),
 
-      createInfoRow(
-        "시설 주소",
-        getText(data.address)
-      ),
+      createInfoRow("시설 주소", getText(data.address)),
 
-      createInfoRow(
-        "영업시간",
-        getText(data.hours)
-      ),
+      createInfoRow("영업시간", getText(data.hours)),
 
       createInfoRow(
         "블로그 리뷰",
@@ -455,7 +471,6 @@
       info.style.display = "none";
     }
 
-
     content.append(
       title,
       description,
@@ -463,16 +478,15 @@
     );
 
 
-    /* -------------------------------------------------
-       내비게이션 버튼 영역
-    ------------------------------------------------- */
+    /* =================================================
+       로고 버튼 영역
+    ================================================= */
 
     const actions = document.createElement("div");
-
     actions.className = "preview-actions";
 
 
-    /* 티맵 버튼 */
+    /* 티맵 */
 
     const tmapButton = document.createElement("button");
 
@@ -480,10 +494,14 @@
     tmapButton.className =
       "preview-action tmap-action";
 
-    tmapButton.textContent = "티맵으로 길안내";
+    tmapButton.setAttribute("aria-label", "티맵으로 길안내");
+
+    tmapButton.appendChild(
+      createLogoImage(NAVIGATION_LOGOS.tmap)
+    );
 
 
-    /* 카카오내비 버튼 */
+    /* 카카오내비 */
 
     const kakaoNaviButton = document.createElement("button");
 
@@ -491,10 +509,17 @@
     kakaoNaviButton.className =
       "preview-action kakao-navi-action";
 
-    kakaoNaviButton.textContent = "카카오내비로 길안내";
+    kakaoNaviButton.setAttribute(
+      "aria-label",
+      "카카오내비로 길안내"
+    );
+
+    kakaoNaviButton.appendChild(
+      createLogoImage(NAVIGATION_LOGOS.kakaoNavi)
+    );
 
 
-    /* 카카오맵 버튼 */
+    /* 카카오맵 */
 
     const mapButton = document.createElement("a");
 
@@ -505,7 +530,14 @@
     mapButton.target = "_blank";
     mapButton.rel = "noopener noreferrer";
 
-    mapButton.textContent = "카카오 지도에서 위치 확인";
+    mapButton.setAttribute(
+      "aria-label",
+      "카카오맵에서 위치 확인"
+    );
+
+    mapButton.appendChild(
+      createLogoImage(NAVIGATION_LOGOS.kakaoMap)
+    );
 
 
     /* 상세 페이지 버튼 */
@@ -528,9 +560,7 @@
     }
 
 
-    /* -------------------------------------------------
-       상태 메시지
-    ------------------------------------------------- */
+    /* 상태 메시지 */
 
     const status = document.createElement("p");
 
@@ -539,9 +569,7 @@
     status.style.display = "none";
 
 
-    /* -------------------------------------------------
-       버튼 이벤트
-    ------------------------------------------------- */
+    /* 버튼 이벤트 */
 
     tmapButton.addEventListener("click", function () {
 
@@ -556,9 +584,7 @@
     });
 
 
-    /* -------------------------------------------------
-       버튼 배치
-    ------------------------------------------------- */
+    /* 버튼 배치 */
 
     actions.append(
       tmapButton,
@@ -571,9 +597,7 @@
     }
 
 
-    /* -------------------------------------------------
-       안내문
-    ------------------------------------------------- */
+    /* 안내문 */
 
     const notice = document.createElement("div");
 
@@ -584,9 +608,7 @@
       "현재 위치를 출발지로 사용하며 목적지는 등록된 좌표를 기준으로 설정합니다.";
 
 
-    /* -------------------------------------------------
-       최종 출력
-    ------------------------------------------------- */
+    /* 최종 출력 */
 
     container.append(
       image,
@@ -597,22 +619,16 @@
     );
 
 
-    /* -------------------------------------------------
-       디버그 로그
-    ------------------------------------------------- */
+    /* 디버그 */
 
     console.log("[SPA PREVIEW] Facility:", facilityName);
 
     console.log("[SPA PREVIEW] Shared Data:", data);
 
-    console.log("[SPA PREVIEW] Buttons Created:", {
-
-      tmap: !!container.querySelector(".tmap-action"),
-
-      kakaoNavi: !!container.querySelector(".kakao-navi-action"),
-
-      kakaoMap: !!container.querySelector(".kakao-map-action")
-
+    console.log("[SPA PREVIEW] Navigation Buttons:", {
+      tmap: !!container.querySelector(".tmap-action img"),
+      kakaoNavi: !!container.querySelector(".kakao-navi-action img"),
+      kakaoMap: !!container.querySelector(".kakao-map-action img")
     });
 
   }

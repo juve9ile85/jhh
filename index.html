@@ -4,205 +4,286 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>여행지 공유 관리</title>
+  <title>SPA & SAUNA INFORMATION MANAGER</title>
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-
 <div class="app-shell">
 
   <header class="top-header">
     <div>
-      <span class="eyebrow">TRAVEL CONTENT MANAGER</span>
-      <h1>여행지 공유 관리</h1>
-      <p>여행 정보를 작성하고 카카오톡으로 공유하세요.</p>
+      <span class="eyebrow">SPA & SAUNA DATABASE</span>
+      <h1>스파 · 사우나 정보 관리</h1>
+      <p>전국 시설 정보를 검색하고 등록·수정·관리합니다.</p>
     </div>
     <div class="header-status">
       <span class="status-dot"></span>
-      HTML EDITOR
+      <span id="dataStatus">데이터 로딩 중</span>
     </div>
   </header>
+
+  <section class="toolbar">
+    <div class="toolbar-info">
+      <strong id="totalCount">0</strong>
+      <span>전체 시설</span>
+      <span class="toolbar-divider">|</span>
+      <span id="modifiedCount">변경 0건</span>
+    </div>
+    <div class="toolbar-actions">
+      <button type="button" id="exportBtn" class="btn btn-secondary">전체 JSON 내보내기</button>
+      <button type="button" id="resetChangesBtn" class="btn btn-light">변경사항 초기화</button>
+    </div>
+  </section>
 
   <main class="main-layout">
 
     <section class="editor-panel">
-
       <div class="section-heading">
         <div>
           <span class="section-number">01</span>
-          <h2>여행지 정보 입력</h2>
+          <h2>시설 정보 입력</h2>
         </div>
-        <span class="required-label">필수 항목 *</span>
+        <span class="required-label">시설명 · 지역 필수</span>
       </div>
 
-      <form id="travelForm">
+      <form id="spaForm">
 
-        <div class="form-group">
-          <label for="title">여행지 제목 *</label>
-          <input
-            type="text"
-            id="title"
-            placeholder="예: 남이섬 특별 여행 안내"
-            maxlength="80"
-            required
-          >
-        </div>
-
-        <div class="form-group">
-          <label for="description">여행지 설명 *</label>
-          <textarea
-            id="description"
-            rows="4"
-            maxlength="300"
-            placeholder="여행지의 특징과 주요 안내사항을 입력하세요."
-            required
-          ></textarea>
-          <div class="input-counter">
-            <span id="descriptionCount">0</span> / 300
+        <div class="form-row">
+          <div class="form-group">
+            <label for="facilityId">시설 ID</label>
+            <input id="facilityId" type="text" readonly placeholder="자동 생성">
+          </div>
+          <div class="form-group">
+            <label for="region">지역 키 *</label>
+            <input id="region" type="text" required placeholder="예: 서울">
           </div>
         </div>
 
         <div class="form-group">
-          <label for="imageUrl">대표 이미지 URL *</label>
-          <input
-            type="url"
-            id="imageUrl"
-            placeholder="https://example.com/image.jpg"
-            required
-          >
-          <p class="help-text">
-            카카오톡에서 표시하려면 외부에서 접근 가능한 HTTPS 이미지 주소가 필요합니다.
-          </p>
-
-          <div class="image-preview-box">
-            <img id="imagePreview" alt="여행지 미리보기">
-            <div id="imagePlaceholder">
-              IMAGE PREVIEW
-            </div>
-          </div>
-        </div>
-
-        <div class="form-group">
-          <label for="address">여행지 주소 *</label>
-          <input
-            type="text"
-            id="address"
-            placeholder="예: 강원특별자치도 춘천시 남산면 남이섬길 1"
-            required
-          >
+          <label for="facilityName">시설명 *</label>
+          <input id="facilityName" type="text" required placeholder="시설명을 입력하세요">
         </div>
 
         <div class="form-row">
           <div class="form-group">
-            <label for="latitude">위도 (Latitude) *</label>
-            <input
-              type="number"
-              id="latitude"
-              step="any"
-              placeholder="37.791"
-              required
-            >
+            <label for="typeCode">유형 코드</label>
+            <input id="typeCode" type="text" placeholder="예: jjimjil">
           </div>
-
           <div class="form-group">
-            <label for="longitude">경도 (Longitude) *</label>
-            <input
-              type="number"
-              id="longitude"
-              step="any"
-              placeholder="127.525"
-              required
-            >
+            <label for="facilityType">유형</label>
+            <input id="facilityType" type="text" placeholder="예: 찜질방">
           </div>
         </div>
 
         <div class="form-group">
-          <label for="detailUrl">추가 상세 페이지 URL</label>
-          <input
-            type="url"
-            id="detailUrl"
-            placeholder="https://example.com/product"
-          >
-          <p class="help-text">
-            입력하면 미리보기 페이지에 상세 정보 링크가 표시됩니다.
-          </p>
+          <label for="businessHours">영업시간</label>
+          <input id="businessHours" type="text" placeholder="월~일 06:00 ~ 22:00">
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="province">시도</label>
+            <input id="province" type="text" placeholder="서울특별시">
+          </div>
+          <div class="form-group">
+            <label for="district">시군구</label>
+            <input id="district" type="text" placeholder="강서구">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="town">읍면동</label>
+          <input id="town" type="text" placeholder="염창동">
+        </div>
+
+        <div class="form-group">
+          <label for="detailAddress">상세주소</label>
+          <input id="detailAddress" type="text">
+        </div>
+
+        <div class="form-group">
+          <label for="originalAddress">원본 주소</label>
+          <input id="originalAddress" type="text">
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="phone">연락처</label>
+            <input id="phone" type="text">
+          </div>
+          <div class="form-group">
+            <label for="originalPhone">원본 전화번호</label>
+            <input id="originalPhone" type="text">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="latitude">위도</label>
+            <input id="latitude" type="number" step="any">
+          </div>
+          <div class="form-group">
+            <label for="longitude">경도</label>
+            <input id="longitude" type="number" step="any">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="rating">평균 평점</label>
+            <input id="rating" type="number" step="any" min="0" max="5">
+          </div>
+          <div class="form-group">
+            <label for="reviewCount">리뷰 수</label>
+            <input id="reviewCount" type="number" min="0">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="viewCount">조회 수</label>
+            <input id="viewCount" type="number" min="0">
+          </div>
+          <div class="form-group">
+            <label for="shareCount">공유 수</label>
+            <input id="shareCount" type="number" min="0">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="saunaRoom">사우나실 보유</label>
+            <select id="saunaRoom">
+              <option value="">선택</option>
+              <option value="보유">보유</option>
+              <option value="미보유">미보유</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="area">면적 (㎡)</label>
+            <input id="area" type="number" step="any" min="0">
+          </div>
+        </div>
+
+        <div class="subsection-title">SCOLA / 네이버 플레이스 정보</div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="scolaMatched">매칭 여부</label>
+            <select id="scolaMatched">
+              <option value="false">미매칭</option>
+              <option value="true">매칭</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="scolaScore">매칭 점수</label>
+            <input id="scolaScore" type="number" step="any" min="0" max="1">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="scolaAddressHit">주소 일치 여부</label>
+            <select id="scolaAddressHit">
+              <option value="false">불일치</option>
+              <option value="true">일치</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="scolaId">SCOLA ID</label>
+            <input id="scolaId" type="text">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="scolaQuery">검색어</label>
+          <input id="scolaQuery" type="text">
+        </div>
+
+        <div class="form-group">
+          <label for="scolaName">SCOLA 시설명</label>
+          <input id="scolaName" type="text">
+        </div>
+
+        <div class="form-group">
+          <label for="naverPlaceId">네이버 플레이스 ID</label>
+          <input id="naverPlaceId" type="text">
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="visitorReviews">방문자 리뷰 수</label>
+            <input id="visitorReviews" type="number" min="0">
+          </div>
+          <div class="form-group">
+            <label for="blogReviews">블로그 리뷰 수</label>
+            <input id="blogReviews" type="number" min="0">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="thumbnail">썸네일 URL</label>
+          <input id="thumbnail" type="url" placeholder="https://...">
+        </div>
+
+        <div class="form-group">
+          <label for="roadAddress">SCOLA 도로명 주소</label>
+          <input id="roadAddress" type="text">
+        </div>
+
+        <div class="form-group">
+          <label for="scolaHours">SCOLA 영업시간</label>
+          <input id="scolaHours" type="text">
         </div>
 
         <div class="button-group">
-          <button type="button" id="newBtn" class="btn btn-light">
-            새로 작성
-          </button>
-
-          <button type="button" id="saveBtn" class="btn btn-secondary">
-            저장하기
-          </button>
-        </div>
-
-        <div class="button-group main-actions">
-          <button type="button" id="previewBtn" class="btn btn-outline">
-            미리보기
-          </button>
-
-          <button type="button" id="shareBtn" class="btn btn-kakao">
-            <span class="kakao-icon">K</span>
-            카카오톡 공유
-          </button>
+          <button type="button" id="newBtn" class="btn btn-light">새로 작성</button>
+          <button type="submit" class="btn btn-secondary">저장하기</button>
         </div>
 
         <p id="message" class="message" role="status"></p>
-
       </form>
-
     </section>
 
     <aside class="saved-panel">
-
       <div class="section-heading">
         <div>
           <span class="section-number">02</span>
-          <h2>저장된 여행지</h2>
+          <h2>시설 목록</h2>
         </div>
         <span id="savedCount" class="count-badge">0</span>
       </div>
 
-      <div id="savedList" class="saved-list">
-        <div class="empty-state">
-          저장된 여행지가 없습니다.
+      <div class="filter-area">
+        <input id="searchInput" type="search" placeholder="시설명 · 주소 · 플레이스 ID 검색">
+
+        <div class="filter-row">
+          <select id="regionFilter">
+            <option value="">전체 지역</option>
+          </select>
+          <select id="typeFilter">
+            <option value="">전체 유형</option>
+          </select>
         </div>
       </div>
 
-      <div class="storage-notice">
-        <strong>저장 안내</strong>
-        <p>
-          저장된 정보는 현재 브라우저의 로컬 저장소에 보관됩니다.
-          다른 PC나 브라우저와 자동 동기화되지는 않습니다.
-        </p>
+      <div id="savedList" class="saved-list">
+        <div class="empty-state">데이터를 불러오는 중입니다.</div>
       </div>
 
+      <div class="storage-notice">
+        <strong>데이터 저장 안내</strong>
+        <p>
+          원본 JSON은 수정하지 않습니다. 신규 등록·수정·삭제 사항만
+          현재 브라우저에 저장되며, 전체 JSON 내보내기로 결과를 내려받을 수 있습니다.
+        </p>
+      </div>
     </aside>
-
   </main>
 
-  <footer class="footer">
-    TRAVEL CONTENT MANAGER
-  </footer>
-
+  <footer class="footer">SPA & SAUNA INFORMATION MANAGER</footer>
 </div>
 
-<!-- Kakao JavaScript SDK -->
-
-<script
-  src="https://t1.kakaocdn.net/kakao_js_sdk/2.8.1/kakao.min.js"
-  integrity="sha384-OL+ylM/iuPLtW5U3XcvLSGhE8JzReKDank5InqlHGWPhb4140/yrBw0bg0y7+C9J"
-  crossorigin="anonymous">
-</script>
-
-<script src="js/kakao.js"></script>
 <script src="js/app.js"></script>
-
-
-<script src="js/kakao.js"></script>
-<script src="js/app.js"></script>
-
 </body>
 </html>

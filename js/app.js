@@ -402,21 +402,29 @@ function createShareData(item) {
       )
     : "";
 
-  return {
-    title,
-    description,
+  
+return {
+  title,
+  description,
 
-    // 시설명과 주소가 검증된 Scola 썸네일만 사용
-    imageUrl: scola?.thumbnail || "",
+  type: item["유형"] || "",
 
-    address,
+  hours:
+    businessHours || "",
 
-    latitude: item["위도"] ?? "",
-    longitude: item["경도"] ?? "",
+  blogReview:
+    scola?.blog_review_count ?? null,
 
-    detailUrl
-  };
-}
+  imageUrl: scola?.thumbnail || "",
+
+  address,
+
+  latitude: item["위도"] ?? "",
+  longitude: item["경도"] ?? "",
+
+  detailUrl
+};
+
 
 /* =========================================================
    카카오톡 공유 실행

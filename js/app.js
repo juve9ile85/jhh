@@ -2,6 +2,7 @@
    SPA & SAUNA INFORMATION MANAGER
    Original JSON + LocalStorage Changes
    Kakao Talk Share Integration
+   + 공유 상태(share) 저장 / 복원 / JSON 내보내기 병합
 ========================================================= */
 
 const DATA_URL = "./data_enriched.json";
@@ -13,17 +14,34 @@ let allItems = [];
 
 const $ = id => document.getElementById(id);
 const form = $("spaForm");
+
 // =========================================================
 // 공유 완료 시설 관리
+//
+// - 기준 키: "시설 ID"
+// - 공유 완료 판정 (아래 중 하나라도 true이면 공유 완료)
+//     1) data_enriched.json 의 "share": true
+//     2) LocalStorage 의 sharedIds 에 시설 ID가 있음
+//     3) 수정/신규 데이터에 저장된 "share": true
+// - sharedFacilityKeys 는 위 결과를 담은 메모리 캐시
+//   (buildAllItems() 가 실행될 때마다 다시 만들어짐)
 // =========================================================
 
 const sharedFacilityKeys = new Set();
 
+// 공유 요청이 진행 중인 시설 (중복 클릭 방지)
+const sharingFacilityKeys = new Set();
+
+function isTrueValue(value) {
+  return value === true || value === "true";
+}
+
 function getFacilityShareKey(item) {
-  return [
-    item["시설명"] || "",
-    item["원본 주소"] || item["상세주소"] || ""
-  ].join("|");
+  return String(item["시설 ID"] ?? "");
+}
+
+function isFacilityShared(item) {
+  return sharedFacilityKeys.has(getFacilityShareKey(item));
 }
 
 function setFacilityShared(card, button) {
@@ -35,6 +53,24 @@ function setFacilityShared(card, button) {
     button.disabled = true;
     button.classList.add("is-shared");
     button.innerHTML = "✓ 공유 완료";
+  }
+}
+
+// 공유 완료 시설 ID를 LocalStorage에 기록
+function persistSharedFacility(key) {
+  try {
+    const storage = getStorage();
+
+    if (!storage.sharedIds.includes(key)) {
+      storage.sharedIds.push(key);
+      setStorage(storage);
+    }
+
+    return true;
+
+  } catch (error) {
+    console.error("[SHARE] 공유 상태 저장 오류:", error);
+    return false;
   }
 }
 
@@ -88,6 +124,9 @@ function getStorage() {
         : [],
       deletedIds: Array.isArray(saved.deletedIds)
         ? saved.deletedIds
+        : [],
+      sharedIds: Array.isArray(saved.sharedIds)
+        ? saved.sharedIds.map(String)
         : []
     };
 
@@ -97,7 +136,8 @@ function getStorage() {
     return {
       overrides: {},
       additions: [],
-      deletedIds: []
+      deletedIds: [],
+      sharedIds: []
     };
   }
 }
@@ -311,6 +351,11 @@ async function loadOriginalData() {
 
 /* =========================================================
    원본 데이터 + 변경사항 병합
+   - share 값은 아래 세 가지를 OR 로 합쳐서 결정한다.
+       원본 JSON의 share / 수정·신규 데이터의 share /
+       LocalStorage 의 sharedIds
+     (수정본에 share:false 가 남아 있어도 원본 JSON의
+      share:true 를 덮어쓰지 않도록 하기 위함)
 ========================================================= */
 
 function buildAllItems() {
@@ -318,6 +363,10 @@ function buildAllItems() {
 
   const deleted = new Set(
     storage.deletedIds.map(String)
+  );
+
+  const sharedIds = new Set(
+    storage.sharedIds.map(String)
   );
 
   const overrides = storage.overrides;
@@ -332,13 +381,20 @@ function buildAllItems() {
 
         if (deleted.has(id)) return;
 
+        const override = overrides[id] || {};
+
         const merged = {
           ...original,
-          ...(overrides[id] || {}),
+          ...override,
           __region:
-            (overrides[id] || {}).__region || region,
+            override.__region || region,
           __isNew: false
         };
+
+        merged.share =
+          isTrueValue(original.share) ||
+          isTrueValue(override.share) ||
+          sharedIds.has(id);
 
         result.push(merged);
       });
@@ -346,16 +402,30 @@ function buildAllItems() {
   );
 
   storage.additions.forEach(item => {
-    if (!deleted.has(String(item["시설 ID"]))) {
+    const id = String(item["시설 ID"]);
+
+    if (!deleted.has(id)) {
       result.push({
         ...item,
         __region: item.__region || "",
-        __isNew: true
+        __isNew: true,
+        share:
+          isTrueValue(item.share) ||
+          sharedIds.has(id)
       });
     }
   });
 
   allItems = result;
+
+  // 공유 완료 캐시 재구성
+  sharedFacilityKeys.clear();
+
+  allItems.forEach(item => {
+    if (item.share === true) {
+      sharedFacilityKeys.add(getFacilityShareKey(item));
+    }
+  });
 }
 
 /* =========================================================
@@ -479,15 +549,26 @@ function createShareData(item) {
 /* =========================================================
    카카오톡 공유 실행
    kakao.js의 기존 모듈 사용
+
+   성공 시:
+   1) 메모리 캐시(sharedFacilityKeys)에 시설 ID 추가
+   2) item.share = true
+   3) LocalStorage(sharedIds)에 저장
+   4) 버튼/카드 UI를 공유 완료 상태로 변경
 ========================================================= */
 
 async function shareFacility(item, button, card) {
   const key = getFacilityShareKey(item);
 
-  // 이미 공유한 시설은 재공유 방지
-  if (sharedFacilityKeys.has(key)) {
+  // 이미 공유했거나 공유 진행 중인 시설은 재공유 방지
+  if (
+    sharedFacilityKeys.has(key) ||
+    sharingFacilityKeys.has(key)
+  ) {
     return;
   }
+
+  sharingFacilityKeys.add(key);
 
   const originalText = button
     ? button.innerHTML
@@ -503,15 +584,10 @@ async function shareFacility(item, button, card) {
 
     await window.KakaoShare.share(data);
 
-    // 공유 요청 성공 시 비활성화 상태 유지
-    sharedFacilityKeys.add(key);
-
-    setFacilityShared(card, button);
-
-    console.log("[SHARE] 공유 완료:", key);
-
   } catch (error) {
     // 취소 또는 오류 발생 시 원래 상태 복구
+    sharingFacilityKeys.delete(key);
+
     if (button) {
       button.disabled = false;
       button.innerHTML = originalText;
@@ -522,6 +598,36 @@ async function shareFacility(item, button, card) {
     }
 
     console.error("[SHARE] 공유 실패:", error);
+    return;
+  }
+
+  // ------ 여기부터는 공유 성공 후 처리 ------
+  // (저장 오류가 나도 공유 실패로 되돌리지 않도록 try 밖에서 처리)
+
+  sharingFacilityKeys.delete(key);
+
+  item.share = true;
+  sharedFacilityKeys.add(key);
+
+  const saved = persistSharedFacility(key);
+
+  setFacilityShared(card, button);
+
+  // 공유 도중 목록이 다시 그려져 버튼이 사라졌다면 목록 갱신
+  if (button && !button.isConnected) {
+    renderList();
+  }
+
+  updateModifiedCount();
+
+  console.log("[SHARE] 공유 완료:", key);
+
+  if (!saved) {
+    showMessage(
+      "공유는 완료되었지만 브라우저 저장소에 기록하지 못했습니다. " +
+      "새로고침하면 공유 상태가 사라질 수 있습니다.",
+      "error"
+    );
   }
 }
 
@@ -750,26 +856,29 @@ function renderList() {
     shareBtn.textContent = "공유";
 
     shareBtn.addEventListener("click", (event) => {
-     event.preventDefault();
-     event.stopPropagation();
-   
-     const card = shareBtn.closest(".saved-item");
-     const key = getFacilityShareKey(item);
-   
-     if (sharedFacilityKeys.has(key)) {
-       return;
-     }
-   
-     shareFacility(item, shareBtn, card);
-   });
-   
-   // 이미 공유된 시설이면 처음부터 비활성화
-   if (sharedFacilityKeys.has(getFacilityShareKey(item))) {
-     setFacilityShared(
-       shareBtn.closest(".saved-item"),
-       shareBtn
-     );
-   }
+      event.preventDefault();
+      event.stopPropagation();
+
+      // 이미 공유한 시설은 다시 공유하지 않음
+      if (isFacilityShared(item)) {
+        return;
+      }
+
+      shareFacility(item, shareBtn, row);
+    });
+
+    // 공유 완료 시설(원본 JSON의 share:true, LocalStorage 기록 포함)은
+    // 새로고침/재렌더링 후에도 처음부터 완료 상태로 표시
+    if (isFacilityShared(item)) {
+      setFacilityShared(row, shareBtn);
+
+    } else if (
+      sharingFacilityKeys.has(getFacilityShareKey(item))
+    ) {
+      // 공유 요청 진행 중에 목록이 다시 그려진 경우
+      shareBtn.disabled = true;
+      shareBtn.innerHTML = "공유 중...";
+    }
 
     controls.append(
       editBtn,
@@ -790,13 +899,10 @@ function renderList() {
 }
 
 /* =========================================================
-   전체 렌더링
+   변경 건수 표시
 ========================================================= */
 
-function renderAll() {
-  renderFilters();
-  renderList();
-
+function updateModifiedCount() {
   const storage = getStorage();
 
   const changedCount =
@@ -804,12 +910,27 @@ function renderAll() {
     storage.additions.length +
     storage.deletedIds.length;
 
+  const sharedCount = storage.sharedIds.length;
+
   $("modifiedCount").textContent =
-    `변경 ${changedCount}건`;
+    `변경 ${changedCount}건` +
+    (sharedCount ? ` · 공유 ${sharedCount}건` : "");
+}
+
+/* =========================================================
+   전체 렌더링
+========================================================= */
+
+function renderAll() {
+  renderFilters();
+  renderList();
+  updateModifiedCount();
 }
 
 /* =========================================================
    폼 데이터 수집
+   - share 값은 폼에 없으므로 기존 값을 그대로 유지한다.
+     (수정해도 공유 상태가 초기화되지 않음)
 ========================================================= */
 
 function getFormData() {
@@ -863,11 +984,13 @@ function getFormData() {
       $("scolaHours").value.trim()
   };
 
+  const editingKey = editingId || makeId();
+
   return {
     ...(current || {}),
 
     "시설 ID":
-      editingId || makeId(),
+      editingKey,
 
     "시설명":
       $("facilityName").value.trim(),
@@ -928,6 +1051,10 @@ function getFormData() {
 
     "scola":
       scola,
+
+    // 공유 상태: 기존 시설은 현재 상태 유지, 신규 시설은 false
+    "share":
+      current ? current.share === true : false,
 
     __region:
       $("region").value.trim(),
@@ -1186,6 +1313,7 @@ function loadItem(id) {
 
 /* =========================================================
    삭제
+   - sharedIds 는 건드리지 않는다. (공유 기록 보존)
 ========================================================= */
 
 function deleteItem(id) {
@@ -1264,10 +1392,17 @@ function showMessage(
 
 /* =========================================================
    전체 JSON 내보내기
+   - 모든 시설에 "share": true / false 를 반드시 포함
+   - 원본 JSON 값 + LocalStorage 공유 기록을 병합한 최종 상태
+   - scola 등 나머지 데이터는 그대로 내보냄
 ========================================================= */
 
 function exportJson() {
   const output = {};
+
+  const sharedIds = new Set(
+    getStorage().sharedIds.map(String)
+  );
 
   allItems.forEach(item => {
     const region =
@@ -1283,6 +1418,10 @@ function exportJson() {
 
     delete cleanItem.__region;
     delete cleanItem.__isNew;
+
+    cleanItem.share =
+      isTrueValue(item.share) ||
+      sharedIds.has(getFacilityShareKey(item));
 
     output[region].push(cleanItem);
   });
@@ -1317,12 +1456,16 @@ function exportJson() {
 
 /* =========================================================
    변경사항 초기화
+   - 신규 등록·수정·삭제 기록과 함께
+     브라우저에 저장된 공유 기록(sharedIds)도 초기화된다.
+   - 원본 JSON 의 share:true 는 그대로 유지된다.
 ========================================================= */
 
 function resetChanges() {
   if (
     !confirm(
-      "브라우저에 저장된 신규 등록·수정·삭제 기록을 모두 초기화할까요?"
+      "브라우저에 저장된 신규 등록·수정·삭제·공유 기록을 모두 초기화할까요?\n" +
+      "(원본 JSON에 이미 share: true로 들어 있는 시설은 계속 공유 완료로 표시됩니다.)"
     )
   ) {
     return;

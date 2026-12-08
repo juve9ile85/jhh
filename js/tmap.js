@@ -1,6 +1,6 @@
 
 /* =========================================================
-   TMAP NAVIGATION
+   TMAP + KAKAO NAVIGATION
    Travel Preview Page
 ========================================================= */
 
@@ -54,6 +54,30 @@
   }
 
   /* -----------------------------------------------------
+     좌표 검증
+  ----------------------------------------------------- */
+
+  function validateCoordinates(data) {
+
+    const latitude = Number(data.latitude);
+    const longitude = Number(data.longitude);
+
+    if (
+      !Number.isFinite(latitude) ||
+      !Number.isFinite(longitude) ||
+      latitude < -90 ||
+      latitude > 90 ||
+      longitude < -180 ||
+      longitude > 180
+    ) {
+      return false;
+    }
+
+    return true;
+
+  }
+
+  /* -----------------------------------------------------
      TMAP URL 생성
   ----------------------------------------------------- */
 
@@ -77,13 +101,23 @@
      티맵 실행
   ----------------------------------------------------- */
 
-  function launchTmap(data) {
+  function launchTmap(data, status) {
+
+    if (!validateCoordinates(data)) {
+
+      status.textContent = "목적지 좌표가 올바르지 않습니다.";
+
+      status.style.display = "block";
+
+      return;
+
+    }
 
     const url = makeTmapUrl(data);
 
-    const status = document.getElementById("tmapStatus");
-
     status.textContent = "티맵 앱 실행을 요청했습니다.";
+
+    status.style.display = "block";
 
     window.location.href = url;
 
@@ -97,12 +131,66 @@
   }
 
   /* -----------------------------------------------------
+     KAKAO NAVIGATION 실행
+  ----------------------------------------------------- */
+
+  function launchKakaoNavi(data, status) {
+
+    if (!validateCoordinates(data)) {
+
+      status.textContent = "목적지 좌표가 올바르지 않습니다.";
+
+      status.style.display = "block";
+
+      return;
+
+    }
+
+    if (
+      !window.KakaoShare ||
+      !KakaoShare.isReady()
+    ) {
+
+      status.textContent =
+        "카카오 SDK가 준비되지 않았습니다. 페이지를 새로고침해 주세요.";
+
+      status.style.display = "block";
+
+      return;
+
+    }
+
+    try {
+
+      status.textContent =
+        "카카오내비 실행을 요청했습니다.";
+
+      status.style.display = "block";
+
+      KakaoShare.startNavi(data);
+
+    } catch (error) {
+
+      console.error("Kakao Navi Error:", error);
+
+      status.textContent =
+        "카카오내비 실행에 실패했습니다. 앱 설치 여부와 설정을 확인하세요.";
+
+      status.style.display = "block";
+
+    }
+
+  }
+
+  /* -----------------------------------------------------
      화면 출력
   ----------------------------------------------------- */
 
   function render(data) {
 
     container.innerHTML = "";
+
+    /* 이미지 */
 
     const image = document.createElement("img");
 
@@ -113,8 +201,12 @@
     image.alt = data.title;
 
     image.onerror = () => {
+
       image.style.display = "none";
+
     };
+
+    /* 콘텐츠 */
 
     const content = document.createElement("div");
 
@@ -136,9 +228,13 @@
 
     address.textContent = "여행지 주소: " + data.address;
 
+    /* 버튼 영역 */
+
     const actions = document.createElement("div");
 
     actions.className = "preview-actions";
+
+    /* 티맵 버튼 */
 
     const tmapButton = document.createElement("button");
 
@@ -149,11 +245,18 @@
 
     tmapButton.textContent = "티맵으로 길안내";
 
-    tmapButton.addEventListener("click", () => {
+    /* 카카오내비 버튼 */
 
-      launchTmap(data);
+    const kakaoNaviButton = document.createElement("button");
 
-    });
+    kakaoNaviButton.type = "button";
+
+    kakaoNaviButton.className =
+      "preview-action kakao-navi-action";
+
+    kakaoNaviButton.textContent = "카카오내비로 길안내";
+
+    /* 카카오맵 버튼 */
 
     const mapButton = document.createElement("a");
 
@@ -170,11 +273,13 @@
 
     mapButton.textContent = "카카오 지도에서 위치 확인";
 
-    actions.append(tmapButton, mapButton);
+    /* 상세 페이지 버튼 */
+
+    let detailButton = null;
 
     if (data.detailUrl) {
 
-      const detailButton = document.createElement("a");
+      detailButton = document.createElement("a");
 
       detailButton.className =
         "preview-action detail-action";
@@ -187,17 +292,9 @@
 
       detailButton.textContent = "상세 페이지 열기";
 
-      actions.appendChild(detailButton);
-
     }
 
-    const notice = document.createElement("div");
-
-    notice.className = "preview-notice";
-
-    notice.textContent =
-      "티맵 길안내는 티맵 앱이 설치된 모바일 기기에서 사용할 수 있습니다. " +
-      "현재 위치를 출발지로 사용하며 목적지는 등록된 좌표를 기준으로 설정합니다.";
+    /* 상태 메시지 */
 
     const status = document.createElement("p");
 
@@ -207,7 +304,51 @@
 
     status.style.display = "none";
 
-    content.append(title, description, address);
+    /* 버튼 이벤트 */
+
+    tmapButton.addEventListener("click", () => {
+
+      launchTmap(data, status);
+
+    });
+
+    kakaoNaviButton.addEventListener("click", () => {
+
+      launchKakaoNavi(data, status);
+
+    });
+
+    /* 버튼 배치 */
+
+    actions.append(
+      tmapButton,
+      kakaoNaviButton,
+      mapButton
+    );
+
+    if (detailButton) {
+
+      actions.appendChild(detailButton);
+
+    }
+
+    /* 안내문 */
+
+    const notice = document.createElement("div");
+
+    notice.className = "preview-notice";
+
+    notice.textContent =
+      "내비게이션 기능은 모바일 기기에서 사용할 수 있습니다. " +
+      "현재 위치를 출발지로 사용하며 목적지는 등록된 좌표를 기준으로 설정합니다.";
+
+    /* 최종 출력 */
+
+    content.append(
+      title,
+      description,
+      address
+    );
 
     container.append(
       image,
@@ -216,12 +357,6 @@
       notice,
       status
     );
-
-    tmapButton.addEventListener("click", () => {
-
-      status.style.display = "block";
-
-    });
 
   }
 
@@ -234,11 +369,11 @@
   if (!data) {
 
     container.innerHTML = `
-            <div class="loading-state">
-                여행 정보를 불러올 수 없습니다.<br><br>
-                공유 링크가 올바른지 확인하세요.
-            </div>
-        `;
+      <div class="loading-state">
+        여행 정보를 불러올 수 없습니다.<br><br>
+        공유 링크가 올바른지 확인하세요.
+      </div>
+    `;
 
     return;
 
@@ -246,6 +381,6 @@
 
   render(data);
 
-  console.log("[TMAP] Preview Initialized");
+  console.log("[TRAVEL NAVIGATION] Preview Initialized");
 
 })();

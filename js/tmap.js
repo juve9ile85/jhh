@@ -1,7 +1,8 @@
 
 /* =========================================================
    TMAP + KAKAO NAVIGATION + KAKAO MAP
-   Travel Preview Page
+   JHH SERVICE
+   SPA & SAUNA INFORMATION
 ========================================================= */
 
 (function () {
@@ -9,11 +10,32 @@
   "use strict";
 
   const container = document.getElementById("previewContent");
+  const pageTitle = document.getElementById("previewPageTitle");
 
   if (!container) {
-    console.error("[TRAVEL NAVIGATION] previewContent not found");
+    console.error("[SPA PREVIEW] previewContent not found");
     return;
   }
+
+
+  /* =====================================================
+     공통 텍스트 처리
+  ===================================================== */
+
+  function getText(value, fallback = "") {
+
+    if (
+      value === null ||
+      value === undefined ||
+      String(value).trim() === ""
+    ) {
+      return fallback;
+    }
+
+    return String(value).trim();
+
+  }
+
 
   /* =====================================================
      공유 데이터 디코딩
@@ -27,7 +49,9 @@
       const params = new URLSearchParams(hash);
       const encoded = params.get("data");
 
-      if (!encoded) return null;
+      if (!encoded) {
+        return null;
+      }
 
       const base64 = encoded
         .replace(/-/g, "+")
@@ -46,12 +70,13 @@
 
     } catch (error) {
 
-      console.error("[TRAVEL DATA] Decode Error:", error);
+      console.error("[SPA DATA] Decode Error:", error);
       return null;
 
     }
 
   }
+
 
   /* =====================================================
      좌표 검증
@@ -73,7 +98,6 @@
       return false;
     }
 
-    // 위도와 경도가 모두 0인 경우도 잘못된 좌표로 처리
     if (latitude === 0 && longitude === 0) {
       return false;
     }
@@ -81,6 +105,7 @@
     return true;
 
   }
+
 
   /* =====================================================
      상태 메시지
@@ -93,15 +118,49 @@
 
   }
 
+
   /* =====================================================
-     TMAP URL 생성
+     리뷰 수 표시
+  ===================================================== */
+
+  function formatReviewCount(value) {
+
+    if (
+      value === null ||
+      value === undefined ||
+      String(value).trim() === ""
+    ) {
+      return "";
+    }
+
+    if (typeof value === "number") {
+      return value.toLocaleString("ko-KR") + "개";
+    }
+
+    const text = String(value).trim();
+
+    if (/^\d+$/.test(text.replace(/,/g, ""))) {
+
+      const number = Number(text.replace(/,/g, ""));
+
+      return number.toLocaleString("ko-KR") + "개";
+
+    }
+
+    return text;
+
+  }
+
+
+  /* =====================================================
+     티맵 URL 생성
   ===================================================== */
 
   function makeTmapUrl(data) {
 
     const params = new URLSearchParams({
 
-      goalname: data.title,
+      goalname: getText(data.title, "목적지"),
       goalx: String(data.longitude),
       goaly: String(data.latitude)
 
@@ -110,6 +169,7 @@
     return "tmap://route?" + params.toString();
 
   }
+
 
   /* =====================================================
      티맵 실행
@@ -128,7 +188,7 @@
 
     window.location.href = makeTmapUrl(data);
 
-    setTimeout(() => {
+    setTimeout(function () {
 
       status.textContent =
         "티맵이 실행되지 않았다면 앱 설치 여부를 확인하세요.";
@@ -136,6 +196,7 @@
     }, 1800);
 
   }
+
 
   /* =====================================================
      카카오내비 실행
@@ -152,6 +213,7 @@
 
     if (
       !window.KakaoShare ||
+      typeof window.KakaoShare.isReady !== "function" ||
       !window.KakaoShare.isReady()
     ) {
 
@@ -176,6 +238,7 @@
       );
 
       console.error("[KAKAO NAVI] Navi API unavailable");
+
       return;
 
     }
@@ -186,7 +249,7 @@
 
       window.Kakao.Navi.start({
 
-        name: data.title,
+        name: getText(data.title, "목적지"),
         x: Number(data.longitude),
         y: Number(data.latitude),
         coordType: "wgs84"
@@ -206,6 +269,7 @@
 
   }
 
+
   /* =====================================================
      카카오맵 URL 생성
   ===================================================== */
@@ -216,7 +280,7 @@
 
       return (
         "https://map.kakao.com/link/map/" +
-        encodeURIComponent(data.title) +
+        encodeURIComponent(getText(data.title, "목적지")) +
         "/" +
         data.latitude +
         "," +
@@ -227,10 +291,44 @@
 
     return (
       "https://map.kakao.com/link/search/" +
-      encodeURIComponent(data.address || data.title)
+      encodeURIComponent(
+        getText(data.address, getText(data.title, ""))
+      )
     );
 
   }
+
+
+  /* =====================================================
+     시설 정보 행 생성
+  ===================================================== */
+
+  function createInfoRow(label, value) {
+
+    if (!getText(value)) {
+      return null;
+    }
+
+    const row = document.createElement("div");
+    row.className = "preview-info-row";
+
+    const labelElement = document.createElement("div");
+    labelElement.className = "preview-info-label";
+    labelElement.textContent = label;
+
+    const valueElement = document.createElement("div");
+    valueElement.className = "preview-info-value";
+    valueElement.textContent = value;
+
+    row.append(
+      labelElement,
+      valueElement
+    );
+
+    return row;
+
+  }
+
 
   /* =====================================================
      화면 출력
@@ -240,53 +338,150 @@
 
     container.innerHTML = "";
 
-    /* 이미지 */
+
+    /* -------------------------------------------------
+       시설명
+    ------------------------------------------------- */
+
+    const facilityName = getText(
+      data.title,
+      "스파 시설"
+    );
+
+    document.title = facilityName + " | JHH SERVICE";
+
+    if (pageTitle) {
+      pageTitle.textContent = facilityName;
+    }
+
+
+    /* -------------------------------------------------
+       대표 이미지
+    ------------------------------------------------- */
 
     const image = document.createElement("img");
 
     image.className = "preview-image";
-    image.src = data.imageUrl || "";
-    image.alt = data.title || "여행지 이미지";
+    image.alt = facilityName + " 시설 이미지";
 
-    image.onerror = () => {
-      image.style.display = "none";
-    };
+    const imageUrl = getText(data.imageUrl);
 
-    /* 콘텐츠 */
+    if (imageUrl) {
+
+      image.src = imageUrl;
+
+      image.onerror = function () {
+        image.hidden = true;
+      };
+
+    } else {
+
+      image.hidden = true;
+
+    }
+
+
+    /* -------------------------------------------------
+       콘텐츠 영역
+    ------------------------------------------------- */
 
     const content = document.createElement("div");
-
     content.className = "preview-content";
 
-    const title = document.createElement("h2");
 
-    title.textContent = data.title || "";
+    /* 시설명 */
+
+    const title = document.createElement("h2");
+    title.textContent = facilityName;
+
+
+    /* -------------------------------------------------
+       시설 설명
+       줄바꿈은 CSS white-space: pre-line으로 처리
+    ------------------------------------------------- */
+
+    const descriptionText = getText(data.description);
 
     const description = document.createElement("p");
 
     description.className = "preview-description";
-    description.textContent = data.description || "";
+    description.textContent = descriptionText;
 
-    const address = document.createElement("div");
+    if (!descriptionText) {
+      description.style.display = "none";
+    }
 
-    address.className = "preview-address";
-    address.textContent = "여행지 주소: " + (data.address || "");
 
-    /* =================================================
-       버튼 영역
-    ================================================= */
+    /* -------------------------------------------------
+       시설 정보
+    ------------------------------------------------- */
+
+    const info = document.createElement("div");
+    info.className = "preview-info";
+
+    const rows = [
+
+      createInfoRow(
+        "시설 유형",
+        getText(data.type)
+      ),
+
+      createInfoRow(
+        "시설 주소",
+        getText(data.address)
+      ),
+
+      createInfoRow(
+        "영업시간",
+        getText(data.hours)
+      ),
+
+      createInfoRow(
+        "블로그 리뷰",
+        formatReviewCount(data.blogReview)
+      )
+
+    ];
+
+    rows.forEach(function (row) {
+
+      if (row) {
+        info.appendChild(row);
+      }
+
+    });
+
+    if (info.children.length === 0) {
+      info.style.display = "none";
+    }
+
+
+    content.append(
+      title,
+      description,
+      info
+    );
+
+
+    /* -------------------------------------------------
+       내비게이션 버튼 영역
+    ------------------------------------------------- */
 
     const actions = document.createElement("div");
 
     actions.className = "preview-actions";
+
 
     /* 티맵 버튼 */
 
     const tmapButton = document.createElement("button");
 
     tmapButton.type = "button";
-    tmapButton.className = "preview-action tmap-action";
+    tmapButton.className =
+      "preview-action tmap-action";
+
     tmapButton.textContent = "티맵으로 길안내";
+
 
     /* 카카오내비 버튼 */
 
@@ -298,6 +493,7 @@
 
     kakaoNaviButton.textContent = "카카오내비로 길안내";
 
+
     /* 카카오맵 버튼 */
 
     const mapButton = document.createElement("a");
@@ -308,13 +504,15 @@
     mapButton.href = makeKakaoMapUrl(data);
     mapButton.target = "_blank";
     mapButton.rel = "noopener noreferrer";
+
     mapButton.textContent = "카카오 지도에서 위치 확인";
+
 
     /* 상세 페이지 버튼 */
 
     let detailButton = null;
 
-    if (data.detailUrl) {
+    if (getText(data.detailUrl)) {
 
       detailButton = document.createElement("a");
 
@@ -324,19 +522,26 @@
       detailButton.href = data.detailUrl;
       detailButton.target = "_blank";
       detailButton.rel = "noopener noreferrer";
+
       detailButton.textContent = "상세 페이지 열기";
 
     }
 
-    /* 상태 메시지 */
+
+    /* -------------------------------------------------
+       상태 메시지
+    ------------------------------------------------- */
 
     const status = document.createElement("p");
 
     status.id = "tmapStatus";
-    status.className = "preview-notice";
+    status.className = "preview-status";
     status.style.display = "none";
 
-    /* 버튼 이벤트 */
+
+    /* -------------------------------------------------
+       버튼 이벤트
+    ------------------------------------------------- */
 
     tmapButton.addEventListener("click", function () {
 
@@ -350,7 +555,10 @@
 
     });
 
-    /* 버튼 순서 */
+
+    /* -------------------------------------------------
+       버튼 배치
+    ------------------------------------------------- */
 
     actions.append(
       tmapButton,
@@ -362,25 +570,23 @@
       actions.appendChild(detailButton);
     }
 
-    /* 안내문 */
+
+    /* -------------------------------------------------
+       안내문
+    ------------------------------------------------- */
 
     const notice = document.createElement("div");
 
     notice.className = "preview-notice";
 
     notice.textContent =
-      "내비게이션 기능은 모바일 기기에서 사용할 수 있습니다. " +
+      "내비게이션은 모바일 기기에서 이용할 수 있습니다.\n" +
       "현재 위치를 출발지로 사용하며 목적지는 등록된 좌표를 기준으로 설정합니다.";
 
-    /* 콘텐츠 구성 */
 
-    content.append(
-      title,
-      description,
-      address
-    );
-
-    /* 최종 출력 */
+    /* -------------------------------------------------
+       최종 출력
+    ------------------------------------------------- */
 
     container.append(
       image,
@@ -390,17 +596,27 @@
       status
     );
 
-    /* 디버그 */
 
-    console.log("[PREVIEW] Buttons Created:", {
+    /* -------------------------------------------------
+       디버그 로그
+    ------------------------------------------------- */
+
+    console.log("[SPA PREVIEW] Facility:", facilityName);
+
+    console.log("[SPA PREVIEW] Shared Data:", data);
+
+    console.log("[SPA PREVIEW] Buttons Created:", {
 
       tmap: !!container.querySelector(".tmap-action"),
+
       kakaoNavi: !!container.querySelector(".kakao-navi-action"),
+
       kakaoMap: !!container.querySelector(".kakao-map-action")
 
     });
 
   }
+
 
   /* =====================================================
      초기 실행
@@ -412,10 +628,19 @@
 
     container.innerHTML = `
       <div class="loading-state">
-        여행 정보를 불러올 수 없습니다.<br><br>
+        시설 정보를 불러올 수 없습니다.
+        <br><br>
         공유 링크가 올바른지 확인하세요.
       </div>
     `;
+
+    if (pageTitle) {
+      pageTitle.textContent = "시설 정보를 불러올 수 없습니다.";
+    }
+
+    document.title = "시설 정보 | JHH SERVICE";
+
+    console.error("[SPA PREVIEW] Invalid shared data");
 
     return;
 
@@ -423,6 +648,6 @@
 
   render(data);
 
-  console.log("[TRAVEL NAVIGATION] Preview Initialized");
+  console.log("[SPA PREVIEW] Initialized");
 
 })();

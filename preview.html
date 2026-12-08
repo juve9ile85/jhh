@@ -5,42 +5,49 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="여행지 위치 및 내비게이션 안내">
+  <meta name="theme-color" content="#193B59">
   <title>여행지 안내</title>
 
-  <link rel="stylesheet" href="css/style.css">
+  <!-- 미리보기 전용 CSS -->
+  <link rel="stylesheet" href="css/preview.css">
 </head>
 
 <body class="preview-body">
 
-<div class="preview-container">
+  <div class="preview-container">
 
-  <header class="preview-header">
-    <span class="eyebrow">TRAVEL INFORMATION</span>
-    <h1>여행지 안내</h1>
-  </header>
+    <header class="preview-header">
+      <div class="preview-header-inner">
+        <span class="eyebrow">TRAVEL INFORMATION</span>
+        <h1>여행지 안내</h1>
+        <p>시설 정보와 길찾기 서비스를 확인하세요.</p>
+      </div>
+    </header>
 
-  <main id="previewContent" class="preview-card">
+    <main id="previewContent" class="preview-card">
 
-    <div class="loading-state">
-      여행 정보를 불러오는 중입니다.
-    </div>
+      <div class="loading-state">
+        <div class="loading-spinner"></div>
+        <p>여행 정보를 불러오는 중입니다.</p>
+      </div>
 
-  </main>
+    </main>
 
-  <footer class="footer">
-    TRAVEL INFORMATION
-  </footer>
+    <footer class="preview-footer">
+      <span>TRAVEL INFORMATION</span>
+      <span>LOCATION &amp; NAVIGATION GUIDE</span>
+    </footer>
 
-</div>
+  </div>
 
-<!-- 1. 카카오 JavaScript SDK -->
-<script src="https://t1.kakaocdn.net/kakao_js_sdk/2.8.1/kakao.min.js"></script>
+  <!-- 카카오 JavaScript SDK -->
+  <script src="https://t1.kakaocdn.net/kakao_js_sdk/2.8.1/kakao.min.js"></script>
 
-<!-- 2. 카카오 공유 및 카카오내비 초기화 -->
-<script src="js/kakao.js"></script>
+  <!-- 카카오 공유 및 카카오내비 초기화 -->
+  <script src="js/kakao.js"></script>
 
-<!-- 3. 여행지 데이터 및 티맵/카카오내비 버튼 처리 -->
-<script src="js/tmap.js"></script>
+  <!-- 여행지 데이터 및 티맵/카카오내비 버튼 처리 -->
+  <script src="js/tmap.js"></script>
 
 </body>
 </html>

@@ -3,7 +3,6 @@
 
 :root {
   --yellow: #FEE500;
-  --yellow-dark: #E8D000;
   --black: #191919;
   --text: #292929;
   --muted: #858585;
@@ -40,9 +39,7 @@ body.preview-body {
   flex-direction: column;
 }
 
-/* =====================================================
-   HEADER
-===================================================== */
+/* HEADER */
 
 .preview-header {
   padding: 25px 0 21px;
@@ -105,9 +102,7 @@ body.preview-body {
   line-height: 1.7;
 }
 
-/* =====================================================
-   MAIN CARD
-===================================================== */
+/* MAIN CARD */
 
 #previewContent.preview-card {
   display: block;
@@ -122,9 +117,7 @@ body.preview-body {
   box-shadow: 0 2px 9px rgba(0, 0, 0, 0.025);
 }
 
-/* =====================================================
-   IMAGE
-===================================================== */
+/* IMAGE */
 
 .preview-image {
   display: block;
@@ -139,9 +132,7 @@ body.preview-body {
   display: none !important;
 }
 
-/* =====================================================
-   CONTENT
-===================================================== */
+/* CONTENT */
 
 .preview-content {
   padding: 24px 24px 20px;
@@ -167,9 +158,7 @@ body.preview-body {
   overflow-wrap: anywhere;
 }
 
-/* =====================================================
-   FACILITY INFORMATION
-===================================================== */
+/* FACILITY INFORMATION */
 
 .preview-info {
   margin-top: 21px;
@@ -199,101 +188,83 @@ body.preview-body {
   overflow-wrap: anywhere;
 }
 
-/* =====================================================
-   NAVIGATION BUTTONS
-===================================================== */
+/* LOGO NAVIGATION BUTTONS */
 
 .preview-actions {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 9px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
   padding: 5px 24px 22px;
 }
 
 .preview-action {
   width: 100%;
   min-width: 0;
-  min-height: 49px;
+  height: 76px;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 12px 10px;
-  border: 1px solid #E5E5E5;
-  border-radius: 7px;
+  padding: 10px;
+  border: 1px solid #E8E8E8;
+  border-radius: 8px;
   background: #FFFFFF;
-  color: #222222;
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 700;
-  line-height: 1.45;
-  text-align: center;
   text-decoration: none;
   cursor: pointer;
   transition:
-    background 0.15s ease,
     border-color 0.15s ease,
+    box-shadow 0.15s ease,
     transform 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .preview-action:hover {
-  background: #F8F8F8;
-  border-color: #CCCCCC;
+  border-color: #D5D5D5;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.06);
 }
 
 .preview-action:active {
-  transform: scale(0.98);
+  transform: scale(0.97);
 }
 
-/* TMAP */
-
-.tmap-action {
-  background: #222222;
-  border-color: #222222;
-  color: #FFFFFF;
+.preview-action img {
+  display: block;
+  width: 100%;
+  max-width: 145px;
+  height: 48px;
+  object-fit: contain;
+  object-position: center;
+  pointer-events: none;
 }
 
-.tmap-action:hover {
-  background: #383838;
-  border-color: #383838;
-}
+/* 모든 내비게이션 버튼 흰색 */
 
-/* KAKAO NAVIGATION */
-
-.kakao-navi-action {
-  background: var(--yellow);
-  border-color: var(--yellow);
-  color: #191919;
-}
-
-.kakao-navi-action:hover {
-  background: #F4DC00;
-  border-color: #F4DC00;
-}
-
-/* KAKAO MAP */
-
+.tmap-action,
+.kakao-navi-action,
 .kakao-map-action {
-  grid-column: 1 / -1;
   background: #FFFFFF;
-  border-color: #E5E5E5;
-  color: #333333;
+  border-color: #E8E8E8;
 }
 
+.tmap-action:hover,
+.kakao-navi-action:hover,
 .kakao-map-action:hover {
-  background: #FFFCE5;
-  border-color: var(--yellow-dark);
+  background: #FFFFFF;
+  border-color: #CFCFCF;
 }
 
-/* DETAIL PAGE */
+/* 상세 페이지 버튼 */
 
 .detail-action {
   grid-column: 1 / -1;
+  height: 48px;
   background: #F5F5F5;
+  color: #333333;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
 }
 
-/* =====================================================
-   NOTICE AND STATUS
-===================================================== */
+/* NOTICE AND STATUS */
 
 .preview-notice {
   margin: 0 24px 20px;
@@ -319,9 +290,7 @@ body.preview-body {
   white-space: pre-line;
 }
 
-/* =====================================================
-   LOADING
-===================================================== */
+/* LOADING */
 
 .loading-state {
   min-height: 260px;
@@ -356,9 +325,7 @@ body.preview-body {
   }
 }
 
-/* =====================================================
-   FOOTER
-===================================================== */
+/* FOOTER */
 
 .preview-footer {
   margin-top: auto;
@@ -373,9 +340,7 @@ body.preview-body {
   letter-spacing: 1px;
 }
 
-/* =====================================================
-   MOBILE
-===================================================== */
+/* MOBILE */
 
 @media (max-width: 600px) {
 
@@ -424,19 +389,24 @@ body.preview-body {
   }
 
   .preview-actions {
-    grid-template-columns: 1fr;
-    padding: 4px 17px 18px;
-    gap: 8px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 7px;
+    padding: 4px 13px 18px;
   }
 
   .preview-action {
-    min-height: 48px;
-    font-size: 13px;
+    height: 66px;
+    padding: 7px;
+    border-radius: 7px;
   }
 
-  .kakao-map-action,
+  .preview-action img {
+    height: 43px;
+  }
+
   .detail-action {
-    grid-column: auto;
+    grid-column: 1 / -1;
+    height: 46px;
   }
 
   .preview-notice,

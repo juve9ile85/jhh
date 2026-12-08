@@ -13,6 +13,31 @@ let allItems = [];
 
 const $ = id => document.getElementById(id);
 const form = $("spaForm");
+// =========================================================
+// 공유 완료 시설 관리
+// =========================================================
+
+const sharedFacilityKeys = new Set();
+
+function getFacilityShareKey(item) {
+  return [
+    item["시설명"] || "",
+    item["원본 주소"] || item["상세주소"] || ""
+  ].join("|");
+}
+
+function setFacilityShared(card, button) {
+  if (card) {
+    card.classList.add("is-shared");
+  }
+
+  if (button) {
+    button.disabled = true;
+    button.classList.add("is-shared");
+    button.innerHTML = "✓ 공유 완료";
+  }
+}
+
 
 /* =========================================================
    유틸리티
@@ -456,55 +481,47 @@ function createShareData(item) {
    kakao.js의 기존 모듈 사용
 ========================================================= */
 
-async function shareFacility(item) {
-  if (
-    !window.KakaoShare ||
-    typeof window.KakaoShare.share !== "function"
-  ) {
-    showMessage(
-      "카카오 공유 모듈을 불러오지 못했습니다.",
-      "error"
-    );
+async function shareFacility(item, button, card) {
+  const key = getFacilityShareKey(item);
 
-    console.error("[SHARE] KakaoShare module missing");
+  // 이미 공유한 시설은 재공유 방지
+  if (sharedFacilityKeys.has(key)) {
     return;
   }
 
-  if (!window.KakaoShare.isReady()) {
-    showMessage(
-      "카카오 SDK가 초기화되지 않았습니다. JavaScript 키와 SDK 로딩을 확인하세요.",
-      "error"
-    );
-
-    console.error("[SHARE] Kakao SDK not initialized");
-    return;
-  }
-
-  const data = createShareData(item);
-
-  /*
-    카카오 위치 공유 템플릿은 이미지 URL이 필요할 수 있음.
-    검증된 썸네일이 없는 경우 우선 SDK 호출을 진행하고
-    카카오 측 응답 오류를 확인하도록 함.
-  */
+  const originalText = button
+    ? button.innerHTML
+    : "공유";
 
   try {
-    console.log("[SHARE] Facility data:", data);
+    if (button) {
+      button.disabled = true;
+      button.innerHTML = "공유 중...";
+    }
+
+    const data = createShareData(item);
 
     await window.KakaoShare.share(data);
 
-    showMessage(
-      `${data.title} 카카오톡 공유창을 실행했습니다.`
-    );
+    // 공유 요청 성공 시 비활성화 상태 유지
+    sharedFacilityKeys.add(key);
+
+    setFacilityShared(card, button);
+
+    console.log("[SHARE] 공유 완료:", key);
 
   } catch (error) {
-    console.error("[SHARE] Kakao share error:", error);
+    // 취소 또는 오류 발생 시 원래 상태 복구
+    if (button) {
+      button.disabled = false;
+      button.innerHTML = originalText;
+    }
 
-    showMessage(
-      error.message ||
-      "카카오톡 공유에 실패했습니다. 브라우저 콘솔을 확인하세요.",
-      "error"
-    );
+    if (card) {
+      card.classList.remove("is-shared");
+    }
+
+    console.error("[SHARE] 공유 실패:", error);
   }
 }
 
@@ -732,9 +749,27 @@ function renderList() {
     shareBtn.className = "share-btn";
     shareBtn.textContent = "공유";
 
-    shareBtn.addEventListener("click", () => {
-      shareFacility(item);
-    });
+    shareBtn.addEventListener("click", (event) => {
+     event.preventDefault();
+     event.stopPropagation();
+   
+     const card = shareBtn.closest(".saved-item");
+     const key = getFacilityShareKey(item);
+   
+     if (sharedFacilityKeys.has(key)) {
+       return;
+     }
+   
+     shareFacility(item, shareBtn, card);
+   });
+   
+   // 이미 공유된 시설이면 처음부터 비활성화
+   if (sharedFacilityKeys.has(getFacilityShareKey(item))) {
+     setFacilityShared(
+       shareBtn.closest(".saved-item"),
+       shareBtn
+     );
+   }
 
     controls.append(
       editBtn,

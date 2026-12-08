@@ -548,3 +548,28 @@ button {
     font-size: 19px;
   }
 }
+
+
+/* =========================================================
+   KAKAO NAVIGATION BUTTON
+========================================================= */
+
+.kakao-navi-action {
+    background: #FEE500;
+    color: #191919;
+    border: 1px solid #FEE500;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: inherit;
+    font-weight: 600;
+}
+
+.kakao-navi-action:hover {
+    background: #F5D900;
+    border-color: #F5D900;
+}
+
+.tmap-action {
+    cursor: pointer;
+}
+

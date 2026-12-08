@@ -239,39 +239,33 @@ function createKakaoDescription(data) {
     data.blogReview
   );
 
-  // 시설 유형별 소개
   const introduction = getKakaoIntroduction(
     type,
     title
   );
 
-  // 상세 정보 구성
   const details = [];
 
   if (type) {
-    details.push(type);
+    details.push(`시설 유형 : ${type}`);
   }
 
   if (address) {
-    details.push(address);
+    details.push(`위치 : ${address}`);
   }
 
   if (hours) {
-    details.push(`영업시간 ${hours}`);
+    details.push(`영업시간 : ${hours}`);
   }
 
   if (reviewCount) {
-    details.push(`블로그 리뷰 ${reviewCount}`);
+    details.push(`블로그 리뷰 : ${reviewCount}`);
   }
 
-  // 카카오 메시지 설명
-  const description = [
+  return [
     introduction,
-    "",
     ...details
   ].join("\n");
-
-  return description;
 }
 
 // =========================================================

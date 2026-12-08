@@ -4,7 +4,7 @@
    Kakao JavaScript SDK 2.x
 ========================================================= */
 
-const KAKAO_JS_KEY = "여기에_카카오_JavaScript_키_입력";
+const KAKAO_JS_KEY = "fcd100899d06ae17fabdc99cc92a62a5";
 
 if (
   KAKAO_JS_KEY &&

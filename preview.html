@@ -1,82 +1,46 @@
 
 <!DOCTYPE html>
 <html lang="ko">
-
 <head>
-
   <meta charset="UTF-8">
-
-  <meta
-    name="viewport"
-    content="width=device-width, initial-scale=1.0"
-  >
-
-  <meta
-    name="description"
-    content="여행지 위치와 내비게이션 안내"
-  >
-
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="여행지 위치 및 내비게이션 안내">
   <title>여행지 안내</title>
 
-  <link
-    rel="stylesheet"
-    href="css/style.css"
-  >
-
+  <link rel="stylesheet" href="css/style.css">
 </head>
 
 <body class="preview-body">
 
-  <div class="preview-container">
+<div class="preview-container">
 
-    <header class="preview-header">
+  <header class="preview-header">
+    <span class="eyebrow">TRAVEL INFORMATION</span>
+    <h1>여행지 안내</h1>
+  </header>
 
-      <span class="eyebrow">
-        TRAVEL INFORMATION
-      </span>
+  <main id="previewContent" class="preview-card">
 
-      <h1>여행지 안내</h1>
+    <div class="loading-state">
+      여행 정보를 불러오는 중입니다.
+    </div>
 
-    </header>
+  </main>
 
-    <main
-      id="previewContent"
-      class="preview-card"
-    >
+  <footer class="footer">
+    TRAVEL INFORMATION
+  </footer>
 
-      <div class="loading-state">
-        여행 정보를 불러오는 중입니다.
-      </div>
+</div>
 
-    </main>
+<!-- 1. 카카오 JavaScript SDK -->
+<script src="https://t1.kakaocdn.net/kakao_js_sdk/2.8.1/kakao.min.js"></script>
 
-    <footer class="footer">
-      TRAVEL INFORMATION
-    </footer>
+<!-- 2. 카카오 공유 및 카카오내비 초기화 -->
+<script src="js/kakao.js"></script>
 
-  </div>
-
-  <!-- =========================================
-       KAKAO JAVASCRIPT SDK
-  ========================================== -->
-
-  <script
-    src="https://t1.kakaocdn.net/kakao_js_sdk/2.8.1/kakao.min.js"
-    crossorigin="anonymous">
-  </script>
-
-  <!-- =========================================
-       KAKAO SHARE + NAVIGATION
-  ========================================== -->
-
-  <script src="js/kakao.js"></script>
-
-  <!-- =========================================
-       TMAP + KAKAO NAVIGATION
-  ========================================== -->
-
-  <script src="js/tmap.js"></script>
+<!-- 3. 여행지 데이터 및 티맵/카카오내비 버튼 처리 -->
+<script src="js/tmap.js"></script>
 
 </body>
-
 </html>

@@ -612,3 +612,35 @@ button {
   opacity: 0.7;
   cursor: wait;
 }
+/* 공유 완료 카드: 빨간 대각선 */
+.saved-item {
+  position: relative; /* 이미 있으면 생략 */
+}
+
+.saved-item.is-shared::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none; /* 수정·삭제 버튼 클릭에 영향 없음 */
+  background: linear-gradient(
+    to top right,
+    transparent calc(50% - 1px),
+    rgba(220, 38, 38, 0.75) calc(50% - 1px),
+    rgba(220, 38, 38, 0.75) calc(50% + 1px),
+    transparent calc(50% + 1px)
+  );
+}
+
+/* 공유 완료 버튼 */
+.share-btn.is-shared,
+.share-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.share-btn.is-shared {
+  background: #e5e7eb;
+  color: #6b7280;
+  border-color: #d1d5db;
+}

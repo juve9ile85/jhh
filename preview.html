@@ -1,12 +1,10 @@
-
 <!DOCTYPE html>
 <html lang="ko">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="JHH SERVICE 스파 및 사우나 시설 정보">
-  <meta name="theme-color" content="#F7F7F7">
-
+  <meta name="theme-color" content="#152D1D">
   <title>SPA &amp; PLACE INFORMATION</title>
 
   <!-- Pretendard -->
@@ -14,30 +12,24 @@
 
   <style>
     :root {
-      --black: #191919;
+      --brand: #152D1D;
       --text: #292929;
       --muted: #858585;
       --border: #EAEAEA;
       --background: #F7F7F7;
       --white: #FFFFFF;
-      --navy: #193B59;
     }
 
     * {
       box-sizing: border-box;
     }
 
-    html {
-      min-height: 100%;
-      background: var(--background);
-    }
-
-    body.preview-body {
+    body {
       margin: 0;
-      min-height: 100vh;
+      padding: 0;
+      font-family: "Pretendard", sans-serif;
       color: var(--text);
       background: var(--background);
-      font-family: 'Pretendard', sans-serif;
       -webkit-font-smoothing: antialiased;
     }
 
@@ -46,395 +38,156 @@
       max-width: 680px;
       min-height: 100vh;
       margin: 0 auto;
-      padding: 0 20px;
-      display: flex;
-      flex-direction: column;
+      padding: 24px 20px 40px;
     }
 
-    /* HEADER */
-
+    /* 브랜드 헤더바 */
     .preview-header {
-      padding: 25px 0 21px;
+      margin-bottom: 24px;
     }
 
-    .preview-brand {
+    .preview-brand-bar {
       display: flex;
       align-items: center;
-      gap: 12px;
-      margin-bottom: 27px;
+      gap: 13px;
+      width: 100%;
+      min-height: 76px;
+      padding: 12px 22px;
+      background: #152D1D;
+      border-radius: 5px;
     }
 
     .brand-logo {
       display: block;
-      width: 43px;
-      height: 43px;
+      width: 46px;
+      height: 46px;
       object-fit: contain;
       flex-shrink: 0;
     }
 
     .brand-name {
-      color: var(--navy);
-      font-family: 'Pretendard', sans-serif;
-      font-size: 23px;
+      font-family: "Pretendard", sans-serif;
+      font-size: 24px;
       font-weight: 900;
-      letter-spacing: -1px;
-      line-height: 1;
+      letter-spacing: -0.6px;
+      color: #FFFFFF;
     }
 
+    /* 시설 정보 타이틀 */
     .header-title {
-      padding: 0 2px;
+      padding: 27px 4px 0;
     }
 
-    .preview-header .eyebrow {
+    .eyebrow {
       display: block;
-      margin-bottom: 7px;
-      color: #9A8700;
-      font-size: 10px;
+      margin-bottom: 9px;
+      font-size: 11px;
       font-weight: 800;
       letter-spacing: 1.5px;
+      color: var(--brand);
     }
 
-    .preview-header h1 {
+    .header-title h1 {
       margin: 0;
-      color: var(--black);
-      font-size: 25px;
-      line-height: 1.4;
+      font-size: 27px;
+      line-height: 1.3;
       font-weight: 800;
       letter-spacing: -1px;
-      overflow-wrap: anywhere;
+      color: #202020;
+      word-break: keep-all;
     }
 
-    .preview-header p {
-      margin: 7px 0 0;
+    .header-title p {
+      margin: 9px 0 0;
+      font-size: 14px;
+      line-height: 1.6;
       color: var(--muted);
-      font-size: 12px;
-      line-height: 1.7;
+      word-break: keep-all;
     }
 
-    /* MAIN CARD */
-
-    #previewContent.preview-card {
-      display: block;
-      width: 100%;
-      min-width: 0;
-      margin: 0;
-      padding: 0;
+    /* 메인 카드 */
+    .preview-card {
       overflow: hidden;
+      width: 100%;
       background: var(--white);
       border: 1px solid var(--border);
-      border-radius: 9px;
-      box-shadow: 0 2px 9px rgba(0, 0, 0, 0.025);
-    }
-
-    /* IMAGE */
-
-    .preview-image {
-      display: block;
-      width: 100%;
-      max-height: 420px;
-      aspect-ratio: 16 / 10;
-      object-fit: cover;
-      background: #F0F0F0;
-    }
-
-    .preview-image[hidden] {
-      display: none !important;
-    }
-
-    /* CONTENT */
-
-    .preview-content {
-      padding: 24px 24px 20px;
-    }
-
-    .preview-content h2 {
-      margin: 0 0 17px;
-      color: var(--black);
-      font-size: 23px;
-      line-height: 1.45;
-      font-weight: 800;
-      letter-spacing: -0.8px;
-      overflow-wrap: anywhere;
-    }
-
-    .preview-description {
-      margin: 0;
-      padding: 0;
-      color: #555555;
-      font-size: 14px;
-      line-height: 1.9;
-      white-space: pre-line;
-      overflow-wrap: anywhere;
-    }
-
-    /* FACILITY INFORMATION */
-
-    .preview-info {
-      margin-top: 21px;
-      border-top: 1px solid #EEEEEE;
-    }
-
-    .preview-info-row {
-      display: grid;
-      grid-template-columns: 90px minmax(0, 1fr);
-      gap: 10px;
-      padding: 13px 0;
-      border-bottom: 1px solid #F0F0F0;
-      font-size: 13px;
-      line-height: 1.75;
-    }
-
-    .preview-info-label {
-      color: #888888;
-      font-weight: 500;
-    }
-
-    .preview-info-value {
-      min-width: 0;
-      color: #333333;
-      font-weight: 600;
-      white-space: pre-line;
-      overflow-wrap: anywhere;
-    }
-
-    /* LOGO NAVIGATION BUTTONS */
-
-    .preview-actions {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 10px;
-      padding: 5px 24px 22px;
-    }
-
-    .preview-action {
-      width: 100%;
-      min-width: 0;
-      height: 76px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 10px;
-      border: 1px solid #E8E8E8;
-      border-radius: 8px;
-      background: #FFFFFF;
-      text-decoration: none;
-      cursor: pointer;
-      transition:
-        border-color 0.15s ease,
-        box-shadow 0.15s ease,
-        transform 0.15s ease;
-      -webkit-tap-highlight-color: transparent;
-    }
-
-    .preview-action:hover {
-      border-color: #D5D5D5;
-      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.06);
-    }
-
-    .preview-action:active {
-      transform: scale(0.97);
-    }
-
-    .preview-action img {
-      display: block;
-      width: 100%;
-      max-width: 145px;
-      height: 48px;
-      object-fit: contain;
-      object-position: center;
-      pointer-events: none;
-    }
-
-    .tmap-action,
-    .kakao-navi-action,
-    .kakao-map-action {
-      background: #FFFFFF;
-      border-color: #E8E8E8;
-    }
-
-    .tmap-action:hover,
-    .kakao-navi-action:hover,
-    .kakao-map-action:hover {
-      background: #FFFFFF;
-      border-color: #CFCFCF;
-    }
-
-    /* DETAIL BUTTON */
-
-    .detail-action {
-      grid-column: 1 / -1;
-      height: 48px;
-      background: #F5F5F5;
-      color: #333333;
-      font-family: inherit;
-      font-size: 13px;
-      font-weight: 700;
-    }
-
-    /* NOTICE AND STATUS */
-
-    .preview-notice {
-      margin: 0 24px 20px;
-      padding: 13px 14px;
       border-radius: 6px;
-      background: #F7F7F7;
-      color: #777777;
-      font-size: 11px;
-      line-height: 1.8;
-      white-space: pre-line;
-      overflow-wrap: anywhere;
     }
-
-    .preview-status {
-      margin: 0 24px 20px;
-      padding: 12px 14px;
-      border: 1px solid #F0E6A6;
-      border-radius: 6px;
-      background: #FFFBE4;
-      color: #665900;
-      font-size: 12px;
-      line-height: 1.7;
-      white-space: pre-line;
-    }
-
-    /* LOADING */
 
     .loading-state {
-      min-height: 260px;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
+      min-height: 260px;
       gap: 15px;
-      padding: 25px;
-      color: #888888;
-      font-size: 13px;
-      line-height: 1.8;
-      text-align: center;
-    }
-
-    .loading-state p {
-      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
     }
 
     .loading-spinner {
-      width: 29px;
-      height: 29px;
-      border: 3px solid #EEEEEE;
-      border-top-color: #D6C000;
+      width: 30px;
+      height: 30px;
+      border: 3px solid #E8EDE9;
+      border-top-color: var(--brand);
       border-radius: 50%;
-      animation: preview-spin 0.8s linear infinite;
+      animation: spin 0.8s linear infinite;
     }
 
-    @keyframes preview-spin {
+    @keyframes spin {
       to {
         transform: rotate(360deg);
       }
     }
 
-    /* FOOTER */
-
+    /* 푸터 */
     .preview-footer {
-      margin-top: auto;
-      padding: 25px 2px 22px;
       display: flex;
-      align-items: center;
       justify-content: space-between;
+      align-items: center;
       gap: 10px;
-      color: #AAAAAA;
-      font-size: 9px;
+      padding: 22px 4px 0;
+      color: #999999;
+      font-size: 10px;
       font-weight: 700;
-      letter-spacing: 1px;
+      letter-spacing: 0.7px;
     }
 
-    /* MOBILE */
-
+    /* 모바일 */
     @media (max-width: 600px) {
       .preview-container {
-        padding: 0 13px;
+        padding: 14px 14px 30px;
       }
 
-      .preview-header {
-        padding: 20px 0 17px;
-      }
-
-      .preview-brand {
+      .preview-brand-bar {
+        min-height: 65px;
+        padding: 10px 16px;
         gap: 10px;
-        margin-bottom: 23px;
       }
 
       .brand-logo {
-        width: 38px;
-        height: 38px;
+        width: 39px;
+        height: 39px;
       }
 
       .brand-name {
         font-size: 21px;
-        letter-spacing: -0.8px;
       }
 
-      .preview-header h1 {
-        font-size: 23px;
+      .header-title {
+        padding: 22px 3px 0;
       }
 
-      #previewContent.preview-card {
-        border-radius: 9px;
+      .header-title h1 {
+        font-size: 24px;
       }
 
-      .preview-image {
-        aspect-ratio: 4 / 3;
-        max-height: 340px;
-      }
-
-      .preview-content {
-        padding: 20px 17px 17px;
-      }
-
-      .preview-content h2 {
-        margin-bottom: 15px;
-        font-size: 21px;
-      }
-
-      .preview-description {
+      .header-title p {
         font-size: 13px;
       }
 
-      .preview-info-row {
-        grid-template-columns: 78px minmax(0, 1fr);
-        gap: 8px;
-        font-size: 12px;
-      }
-
-      .preview-actions {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 7px;
-        padding: 4px 13px 18px;
-      }
-
-      .preview-action {
-        height: 66px;
-        padding: 7px;
-        border-radius: 7px;
-      }
-
-      .preview-action img {
-        height: 43px;
-      }
-
-      .detail-action {
-        grid-column: 1 / -1;
-        height: 46px;
-      }
-
-      .preview-notice,
-      .preview-status {
-        margin-right: 17px;
-        margin-left: 17px;
-      }
-
       .preview-footer {
-        padding: 21px 2px;
-        font-size: 8px;
+        font-size: 9px;
       }
     }
   </style>
@@ -444,9 +197,10 @@
 
   <div class="preview-container">
 
+    <!-- 상단 브랜드 헤더 -->
     <header class="preview-header">
 
-      <div class="preview-brand">
+      <div class="preview-brand-bar">
         <img
           src="https://i.imgur.com/s9FeXqF.png"
           alt="JHH SERVICE Logo"
@@ -464,6 +218,7 @@
 
     </header>
 
+    <!-- 시설 정보 출력 영역 -->
     <main id="previewContent" class="preview-card">
 
       <div class="loading-state">
@@ -473,6 +228,7 @@
 
     </main>
 
+    <!-- 하단 -->
     <footer class="preview-footer">
       <span>JHH SERVICE</span>
       <span>SPA &amp; PLACE INFORMATION</span>
@@ -483,12 +239,9 @@
   <!-- Kakao SDK -->
   <script src="https://t1.kakaocdn.net/kakao_js_sdk/2.8.1/kakao.min.js"></script>
 
-  <!-- Kakao SDK 및 내비게이션 초기화 -->
+  <!-- 기존 기능 유지 -->
   <script src="js/kakao.js"></script>
-
-  <!-- 시설 정보 및 길찾기 -->
   <script src="js/tmap.js"></script>
 
 </body>
 </html>
-

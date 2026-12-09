@@ -720,6 +720,83 @@ function getFilteredItems() {
 }
 
 /* =========================================================
+   썸네일 생성
+   - 이미지가 없거나 로딩에 실패하면 <img> 대신
+     자리표시 박스(div.saved-thumb.no-image)로 교체해서
+     브라우저 기본 엑박 아이콘이 보이지 않게 한다.
+   - http:// 주소는 https:// 로 바꿔서 시도한다.
+     (GitHub Pages는 https 이므로 http 이미지는 차단됨)
+   - Referer 를 보내지 않아 핫링크 차단을 피한다.
+========================================================= */
+
+function normalizeImageUrl(value) {
+  const raw = String(value ?? "").trim();
+
+  if (!raw) return "";
+
+  try {
+    const url = new URL(raw);
+
+    if (!["http:", "https:"].includes(url.protocol)) {
+      return "";
+    }
+
+    if (url.protocol === "http:") {
+      url.protocol = "https:";
+    }
+
+    return url.href;
+
+  } catch {
+    return "";
+  }
+}
+
+function createThumbnailPlaceholder(item) {
+  const box = document.createElement("div");
+
+  box.className = "saved-thumb no-image";
+  box.setAttribute("role", "img");
+  box.setAttribute(
+    "aria-label",
+    item["시설명"] || "시설 이미지"
+  );
+  box.textContent = "이미지 없음";
+
+  return box;
+}
+
+function createThumbnail(item, thumbnailUrl) {
+  const url = normalizeImageUrl(thumbnailUrl);
+
+  if (!url) {
+    return createThumbnailPlaceholder(item);
+  }
+
+  const image = document.createElement("img");
+
+  image.className = "saved-thumb";
+  image.alt = item["시설명"] || "시설 이미지";
+  image.loading = "lazy";
+  image.decoding = "async";
+  image.referrerPolicy = "no-referrer";
+
+  image.addEventListener(
+    "error",
+    () => {
+      image.replaceWith(
+        createThumbnailPlaceholder(item)
+      );
+    },
+    { once: true }
+  );
+
+  image.src = url;
+
+  return image;
+}
+
+/* =========================================================
    목록 출력
 ========================================================= */
 
@@ -750,23 +827,9 @@ function renderList() {
     const scola = getVerifiedScola(item);
     const thumbnail = scola?.thumbnail || "";
 
-    /* 이미지 */
+    /* 이미지 (검증된 Scola 썸네일만 사용, 실패하면 자리표시 박스) */
 
-    const image = document.createElement("img");
-
-    image.className = "saved-thumb";
-    image.alt = item["시설명"] || "시설 이미지";
-
-    if (thumbnail) {
-      image.src = thumbnail;
-    } else {
-      image.classList.add("no-image");
-    }
-
-    image.onerror = () => {
-      image.removeAttribute("src");
-      image.classList.add("no-image");
-    };
+    const image = createThumbnail(item, thumbnail);
 
     /* 정보 */
 
